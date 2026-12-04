@@ -1,4 +1,5 @@
 {
+  "itemGroup.sablelightoverhaul": "Sable Light Overhaul",
   "sablelightoverhaul.smokeBench.needsSingleQuad": "Layer tests need one quad per puff. Enable the pre-baked big-cannon smoke animation first.",
   "sablelightoverhaul.smokeBench.shotStart": "Close-range 8-charge muzzle smoke test. Testing 1 through %s puffs, about %s seconds. Face open space and hold your position and view.",
   "sablelightoverhaul.smokeBench.shotResult": "1 puff %s | %s puffs %s. See latest.log for each puff count.",

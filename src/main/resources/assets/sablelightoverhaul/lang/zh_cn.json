@@ -1,4 +1,5 @@
 {
+  "itemGroup.sablelightoverhaul": "光源与特效（SLO）",
   "sablelightoverhaul.smokeBench.needsSingleQuad": "叠层测试要求每朵烟只画一个面。请先开启大炮预烘焙烟雾动画。",
   "sablelightoverhaul.smokeBench.shotStart": "8 药近景炮口烟测试。从 1 朵逐一测到 %s 朵，约 %s 秒。请在开阔处保持位置和视角固定。",
   "sablelightoverhaul.smokeBench.shotResult": "1 朵 %s | %s 朵 %s。逐朵统计见 latest.log。",

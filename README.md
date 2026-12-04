@@ -12,7 +12,8 @@ This milestone consolidates the public plasma-beam lifecycle, independent missil
 
 - [Client effects API and ownership](documentation/api/client-effects.md)
 - [Changelog](CHANGELOG.md)
-- Cold-smoke evolution and low-resolution quality work belongs to a separate experimental branch. Its final visual result determines whether it is merged; the main baseline does not change automatically.
+- 0.1.764 in development: a dedicated Sable Light Overhaul creative tab contains every registered mod item.
+- Cold-smoke quality experiments were stopped without merging; only the [archive](https://github.com/TeamGuy10086/sable-light-overhaul/tree/archive/cold-smoke-experiment-20261204) remains. Accepted rendering and quality/performance controls are unchanged.
 
 ## Features
 

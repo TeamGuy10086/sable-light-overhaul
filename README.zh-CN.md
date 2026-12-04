@@ -12,7 +12,8 @@ SLO 包含可配置的炮口烟雾、扬尘、曳光、爆炸、照明弹和灯�
 
 - [客户端特效 API 与所有权约定](documentation/api/client-effects.md)
 - [更新记录](CHANGELOG.md)
-- 冷烟演化与低分辨率画质改进进入独立实验分支，最终效果验收后才决定是否合并。主基线不会自动改变。
+- 0.1.764 开发中：新增独立创造标签页“光源与特效（SLO）”，收纳全部模组物品。
+- 冷烟画质实验已停止且未合并，仅保留[归档](https://github.com/TeamGuy10086/sable-light-overhaul/tree/archive/cold-smoke-experiment-20261204)。正式渲染和质量—性能旋钮保持原样。
 
 ## 主要功能
 
