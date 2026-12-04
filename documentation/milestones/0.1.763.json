@@ -13,5 +13,6 @@
     "rebuilt_jar_sha256": "9CCADCC4AD5236FFF20795C004913D2C7E178917A536F0D4635603A0BF92496C",
     "note": "ZIP timestamps and semantically identical debug metadata prevent byte-for-byte JAR identity; frozen deployed artifact is unchanged."
   },
-  "offline_patcher_tests": 9
+  "offline_patcher_tests": 9,
+  "git_tag": "milestone/0.1.763"
 }

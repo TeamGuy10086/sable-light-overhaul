@@ -57,3 +57,6 @@ __pycache__/
 /bench/
 /deployment-staging/
 /src/*Test/
+
+# Windows case-insensitive matching must not hide the real unit-test tree.
+!/src/test/

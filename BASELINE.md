@@ -2,7 +2,7 @@
 
 2026-12-04：开发里程碑 **0.1.763**，对应已部署并联合验收版本。
 
-- 稳定源码：main 的 milestone/0.1.763-20261204 标签。
+- 稳定源码：main 的 milestone/0.1.763 标签。
 - 冻结JAR SHA256：`0E011A3A707B6ED32915D713ABFD6B9521F77DB66DF619B9BAF01A2573C3B4B0`。
 - [完整基线、光影文件哈希和验收边界](documentation/milestones/0.1.763.md)。
 - [客户端API](documentation/api/client-effects.md)。
