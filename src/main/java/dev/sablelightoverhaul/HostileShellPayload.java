@@ -18,10 +18,12 @@ public record HostileShellPayload(ResourceLocation dimension, long tick, List<Sh
     public enum Model {
         HE_203("shell_203mm_he"), AP_203("shell_203mm_ap"),
         HE_127("shell_127mm_he"), AP_127("shell_127mm_ap"),
-        HE_76("shell_76mm_he"), AP_76("shell_76mm_ap");
+        HE_76("shell_76mm_he"), AP_76("shell_76mm_ap"),
+        DRAKE_HE("wolfsmobs", "drake_fin_he_shell"), DRAKE_AP("wolfsmobs","drake_needle");
 
         private final ResourceLocation id;
-        Model(String path) { id = ResourceLocation.fromNamespaceAndPath("sablehostile", path); }
+        Model(String path) { this("sablehostile",path); }
+        Model(String namespace,String path) { id = ResourceLocation.fromNamespaceAndPath(namespace,path); }
         public ResourceLocation id() { return id; }
         public boolean proximityHe() { return this == HE_76 || this == HE_127; }
 
@@ -42,6 +44,10 @@ public record HostileShellPayload(ResourceLocation dimension, long tick, List<Sh
     public HostileShellPayload {
         shells = List.copyOf(shells);
         if (shells.size() > LIMIT) throw new IllegalArgumentException("Too many naval shells");
+    }
+
+    public static UUID controlledId(UUID session,long number) {
+        return UUID.nameUUIDFromBytes(("drake-kinetic/"+session+"/"+number).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     public static boolean validStep(Vec3 from, Vec3 to) {

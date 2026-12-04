@@ -3,13 +3,63 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.147'
 }
 group = 'dev.sablelightoverhaul'
-version = '0.1.717'
+version = '0.1.763'
 base { archivesName = 'sable-light-overhaul' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
 neoForge {
     version = '21.1.228'
     runs { client { client() }; server { server(); programArgument '--nogui' } }
     mods { sablelightoverhaul { sourceSet sourceSets.main } }
+}
+if (project.hasProperty('ballisticCheck')) {
+    sourceSets.main.java.srcDir 'src/ballisticTest/java'
+    neoForge.runs.client {
+        gameDirectory = file('build/ballistic-client')
+        systemProperty 'slo.ballisticCheck', 'true'
+        programArguments.addAll('--quickPlaySingleplayer', 'slo-ballistic')
+    }
+}
+if (project.hasProperty('samplerCheck')) {
+    sourceSets.main.java.srcDir 'src/samplerTest/java'
+    neoForge.runs.client {
+        gameDirectory = file('build/ballistic-client')
+        systemProperty 'slo.samplerCheck', 'true'
+        programArguments.addAll('--quickPlaySingleplayer', 'slo-ballistic')
+    }
+}
+if (project.hasProperty('downwashCheck')) {
+    sourceSets.main.java.srcDir 'src/downwashTest/java'
+    neoForge.runs.client {
+        gameDirectory = file('build/ballistic-client')
+        systemProperty 'slo.downwashCheck', 'true'
+        programArguments.addAll('--quickPlaySingleplayer', 'slo-ballistic')
+    }
+}
+if (project.hasProperty('shellModelCheck')) {
+    sourceSets.main.java.srcDir 'src/shellModelTest/java'
+    neoForge.runs.client {
+        gameDirectory = file('build/model-policy-client')
+        systemProperty 'slo.shellModelCheck', 'true'
+        if(project.hasProperty('shellBarrierCheck')) systemProperty 'slo.shellBarrierCheck', 'true'
+        programArguments.addAll('--quickPlaySingleplayer', 'slo-ballistic')
+    }
+}
+if (project.hasProperty('plasmaPerfCheck')) {
+    sourceSets.main.java.srcDir 'src/plasmaPerfTest/java'
+    neoForge.runs.client {
+        gameDirectory = file('build/ballistic-client')
+        systemProperty 'slo.plasmaPerfCheck', 'true'
+        programArguments.addAll('--quickPlaySingleplayer', 'slo-ballistic')
+    }
+}
+if (project.hasProperty('plasmaCheck')) {
+    sourceSets.main.java.srcDir 'src/plasmaTest/java'
+    neoForge.runs.client {
+        gameDirectory = file('build/ballistic-client')
+        systemProperty 'slo.plasmaCheck', 'true'
+        if(project.hasProperty('plasmaHeatCompare')) systemProperty 'slo.plasmaHeatCompare', 'true'
+        programArguments.addAll('--quickPlaySingleplayer', 'slo-ballistic')
+    }
 }
 repositories { mavenCentral() }
 dependencies {
@@ -23,6 +73,7 @@ dependencies {
     compileOnly files('libs/afn.jar')
     compileOnly files('libs/iris.jar')
     compileOnly files('libs/healthbar-api.jar', 'libs/wolfmisc.jar')
+    compileOnly files(providers.gradleProperty('healthbarMissileApiJar').orElse('../wolfs-mobs/libs/sable-healthbar-0.8.223-api.jar'))
     // LDLib2 is the page toolkit Synaxis uses; it stays optional, so this is compile-only.
     // taffy and yoga are jar-in-jar inside it and must be extracted by prepare-libs.ps1.
     compileOnly files('libs/ldlib2.jar', 'libs/taffy.jar', 'libs/yoga.jar')
@@ -90,4 +141,13 @@ tasks.register('prepareFlareIntegrationMods', Copy) {
 }
 neoForge.runs.flareIntegration.taskBefore(tasks.named('prepareFlareIntegrationMods'))
 
+}
+
+if(project.hasProperty('downwashSettingsCheck')){
+ sourceSets.main.java.srcDir 'src/downwashSettingsTest/java'
+ neoForge.runs.client {
+  gameDirectory=file('build/downwash-settings-client-final')
+  systemProperty 'slo.downwashSettingsCheck','true'
+  programArguments.addAll('--quickPlaySingleplayer','downwash-settings')
+ }
 }

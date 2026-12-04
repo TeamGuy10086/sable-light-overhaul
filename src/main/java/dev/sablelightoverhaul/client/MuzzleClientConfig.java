@@ -49,10 +49,13 @@ public final class MuzzleClientConfig {
  public static final ModConfigSpec.DoubleValue HOT_FRACTION;
  public static final ModConfigSpec.IntValue TRACKED_PARTICLES;
  public static final ModConfigSpec.IntValue ADV_MAX;
+ public static final ModConfigSpec.DoubleValue CPU_FRAGMENT_FRACTION;
  public static final ModConfigSpec.BooleanValue ADV_DEBUG;
  static {
   var b=new dev.sablelightoverhaul.AcceptedDefaults("client");
   BigSmokeConfig.define(b);
+  SmoothboreMuzzleConfig.define(b);
+  CPU_FRAGMENT_FRACTION=b.comment("普通非燃烧碎片中保留CPU方块碰撞的比例，0~1，默认1/3。其余碎片和火星使用无碰撞弹道，Flywheel可用时由GPU计算绘制位置。0全部无碰撞，1全部碎片保留碰撞。仅影响新生成的普通碎片，不影响燃烧导弹碎片及其拖烟。").defineInRange("budgets.cpuCollisionFragmentFraction",1.0/3,0.0,1.0);
   GROUND_FIELD_CACHED=b.comment("地面烟场使用预烘焙单面软烟；保留取色、受光、运动和通道裁切，减少重叠面与逐片噪声开销。关闭恢复三片程序烟作对照。只作用于FIELD地面扬尘，不改车体尘。").define("particles.groundDust.fieldCached",true);
   GROUND_FIELD_DEBUG=b.comment("地面烟场采样调试：用蓝色（尚未抵达）/绿色（已抵达）小点代替烟团，显示服务端实际地表命中。仅用于验证坐标、地形和传播，正常游玩关闭。").define("particles.groundDust.fieldDebug",false);
   HULL_QUERY_BUDGET=b.comment("【已停用】仅保留旧配置兼容，不参与自由车体烟计算；客户端车体尘每tick碰撞短查询与表面覆盖检查总预算（128..8192），默认1024；只复用已加载的物理体方块碰撞形状，不创建刚体。超额贴面烟暂停推进，已脱离烟可跳过该tick的碰撞查询。").defineInRange("particles.hullDust.queryBudget",1024,128,8192);

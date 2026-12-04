@@ -269,6 +269,7 @@ public final class AdvancedLights {
         // The fields need the level itself, and this method only has the light list. Taken once, here,
         // rather than per slot: it is the same client level for every light in the frame.
         ClientLevel fieldLevel=net.minecraft.client.Minecraft.getInstance().level;
+        LightFields.publishCompleted();
         // The array is filled slot by slot below, and the slots that are not filled must not keep last frame's
         // lamp: a stale layer number with a stale origin is a field as far as anything downstream can tell. See
         // LightFields.clearAll.
@@ -319,7 +320,7 @@ public final class AdvancedLights {
             }
         }
         LightFields.retain(fieldKeys(world));
-        LightFields.tick(fieldLevel);
+        LightFields.schedule(fieldLevel);
         return selected;
     }
     /**
@@ -726,6 +727,7 @@ public final class AdvancedLights {
     private static final Map<String,Set<String>> SELECTED=new HashMap<>();
     private static long lastReselect=Long.MIN_VALUE;
     public static void clear() {
+        LightFields.clear();
         lastLog = lastReselect = Long.MIN_VALUE;
         SELECTED.clear();
         bufferHolders.clear();

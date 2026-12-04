@@ -42,8 +42,8 @@ public final class NavalImpactAudio {
         if (bounce) return Kind.RICOCHET;
         if (surface != Surface.ARMOR) return null;
         return switch (model) {
-            case HE_76, HE_127, HE_203 -> Kind.ARMOR_HE;
-            case AP_76, AP_127, AP_203 -> Kind.ARMOR_AP;
+            case HE_76, HE_127, HE_203, DRAKE_HE -> Kind.ARMOR_HE;
+            case AP_76, AP_127, AP_203,DRAKE_AP -> Kind.ARMOR_AP;
         };
     }
 

@@ -115,6 +115,7 @@ float slo_muzzle_alpha_cutoff() {
         $text = $text.Replace('    // Diffuse lighting', @"
 #if $particle
     if (sloMuzzleKind == 1 || sloMuzzleKind == 3 || sloMuzzleKind == 6) material.emission *= 0.35;
+    if (sloMuzzleKind == 3 && sloGasParams.z > .91) material.emission = vec3(3.5);
     // Diffuse lighting already multiplies the result by albedo.
     if (sloMuzzleKind == 7) material.emission = vec3(1.25);
     if (sloMuzzleKind == 4 && abs(round(sloGasPos.z)) >= 128.0) material.emission = vec3(2.2,0.72,0.12)*sloThermalHeat*sloSmokeOptions.w;

@@ -1,0 +1,17 @@
+#ifndef SLO_SUNDIAL_OPTIONS
+#define SLO_SUNDIAL_OPTIONS
+#define SLO_SUNDIAL_BRIDGE
+// Compatibility ABI for existing SLO releases: straight alpha + material markers + MRT smoke.
+#define SLO_MELLOW_BRIDGE
+#ifdef SLO_MELLOW_BRIDGE
+const int sloSundialBridgeVersion = 1;
+#endif
+#define SLO_SUNDIAL_LIGHT 1.0 // [0.0 0.5 1.0 1.5 2.0 3.0 4.0]
+#define SLO_SUNDIAL_EMISSION 1.0 // [0.0 0.5 1.0 2.0 3.0 4.0 6.0 8.0]
+#define SLO_SUNDIAL_TRACER_GAIN 4.0 // [0.0 1.0 2.0 4.0 6.0 8.0 12.0]
+#define SLO_SUNDIAL_SIGNAL_CORE 3.0 // [0.0 1.0 2.0 3.0 4.0 6.0 8.0 12.0]
+#define SLO_SUNDIAL_SIGNAL_HALO 2.0 // [0.0 0.5 1.0 2.0 3.0 4.0 6.0 8.0]
+#define SLO_COMPLEMENTARY_EMISSION SLO_SUNDIAL_EMISSION
+#define SLO_COMPLEMENTARY_SIGNAL_CORE SLO_SUNDIAL_SIGNAL_CORE
+#define SLO_COMPLEMENTARY_SIGNAL_HALO SLO_SUNDIAL_SIGNAL_HALO
+#endif

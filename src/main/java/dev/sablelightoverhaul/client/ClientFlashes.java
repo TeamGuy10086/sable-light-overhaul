@@ -26,7 +26,7 @@ public final class ClientFlashes {
     private static dev.sablelightoverhaul.LightingMode lastRequested;
     private static int visualEpoch;
     public static int visualEpoch() { return visualEpoch; }
-    public static boolean effectsEnabled() { return effective!=dev.sablelightoverhaul.LightingMode.Off && MuzzleClientConfig.MODE.get()!=dev.sablelightoverhaul.LightingMode.Off; }
+    public static boolean effectsEnabled() { return MuzzleClientConfig.SPEC.isLoaded() && effective!=dev.sablelightoverhaul.LightingMode.Off && MuzzleClientConfig.MODE.get()!=dev.sablelightoverhaul.LightingMode.Off; }
     /** True when the active tier expects the shader pack patch, so the screen-space overlay stands down. */
     public static boolean inPackLighting() { return effective==dev.sablelightoverhaul.LightingMode.Advanced; }
     public static boolean sloOnly() {
@@ -64,6 +64,9 @@ public final class ClientFlashes {
     private ClientFlashes() {}
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
+        // Loader failure screens still tick before CLIENT configs are accepted. Do not mask the
+        // original mod-loading failure with a second exception from an unloaded ConfigValue.
+        if(!MuzzleClientConfig.SPEC.isLoaded())return;
         // The light field's texture has to be visible to Iris before the shader pack is parsed, not when the
         // pipeline is built. Iris resolves every customTexture in shaders.properties while it loads the pack, and
         // that happens before a world exists; registering the dynamic name from addLevelSamplers was therefore
@@ -93,6 +96,7 @@ public final class ClientFlashes {
         lastTakeOverLog = Long.MIN_VALUE; STORE.clear(); SmokeTracker.clear(); ExplosionTrailMesh.clear(); owner = level;
     }
     public static boolean prepareEffects(ClientLevel level) {
+        if(level==null||!MuzzleClientConfig.SPEC.isLoaded())return false;
         if (owner != level) reset(level);
         selectMode(level);
         return effectsEnabled();
@@ -139,6 +143,7 @@ public final class ClientFlashes {
                 layout,
                 new FlashStore.Emitter(payload.emitterId(),payload.lightX(),payload.lightY(),payload.lightZ(),payload.charge(),payload.plumeSize(),
                     payload.hasProfile()?payload.profile():null),payload.groupedMuzzle())) return false;
+        if(payload.kind()==FlashPayload.EXPLOSION_LIGHT)ExplosionImpactGlow.receive(level,payload);
         if(payload.kind()==0) FireballParticle.bigMuzzle(level,payload.x(),payload.y(),payload.z(),payload.dx(),payload.dy(),payload.dz(),
             payload.charge(),MuzzleClientConfig.BLAST_PROFILE.curve(payload.hasProfile()?payload.profile():null).durationTicks(),
             payload.fireballSizeScale());

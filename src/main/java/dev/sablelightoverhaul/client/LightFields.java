@@ -1,8 +1,11 @@
 package dev.sablelightoverhaul.client;
 
-import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import org.lwjgl.opengl.GL11;
@@ -36,8 +39,8 @@ import org.lwjgl.opengl.GL30;
  * has no cone and no face: it spreads everywhere it can, which is what "like vanilla block light" means. The
  * page greys those rows out for a lamp on this model, and this class never reads them.
  *
- * <p><b>What it is not.</b> Not a ray, not a shadow map, and not per-frame: a field is rebuilt only when the
- * lamp or the blocks around it change, at most one lamp per tick, and uploaded only when it changed.
+ * <p>World sampling and texture upload belong to the client thread. A worker propagates light through
+ * the sampled costs, independently of the world and the renderer.
  */
 public final class LightFields {
     /** One guard cell on each side, so the trilinear fetch never leaves its own slab. */
@@ -57,12 +60,13 @@ public final class LightFields {
          * lamp's block <em>in the body's plot</em>, because that is where the hull's blocks are.
          */
         BlockPos origin;
-        final byte[] levels = new byte[CELLS];
-        final byte[] cost = new byte[CELLS];
-        final int[] queue = new int[CELLS];
+        byte[] levels = new byte[CELLS];
+        byte[] cost = new byte[CELLS];
         int level;
         int layer = -1;
-        long builtTick = Long.MIN_VALUE;
+        BlockPos uploadedOrigin;
+        long revision;
+        boolean running;
         /** The flood has to be recomputed: the lamp, its brightness or a block inside its box changed. */
         boolean dirty = true;
         /** False when the flood could not leave the lamp's own cell, which is a lamp that would look unlit. */
@@ -80,12 +84,31 @@ public final class LightFields {
             this.origin = lamp.offset(-MAX_LEVEL, -MAX_LEVEL, -MAX_LEVEL);
             this.plot = plot;
         }
+
+        void invalidate() {
+            dirty = true;
+            revision++;
+        }
+
+        boolean published() {
+            return !textureFailed && layer >= 0 && useful && origin.equals(uploadedOrigin);
+        }
     }
 
     private static final Map<String, Field> FIELDS = new HashMap<>();
+    private record Pending(String key, Field field, long revision, Future<FloodResult> future) {}
+    record FloodResult(byte[] cost, byte[] levels, boolean useful, long nanos) {}
+    private static final java.util.List<Pending> PENDING = new ArrayList<>(MAX_FIELDS);
+    private static final java.util.concurrent.ExecutorService WORKER = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "SLO light field");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private static final ThreadLocal<int[]> FLOOD_QUEUE = ThreadLocal.withInitial(() -> new int[CELLS]);
     private static int texture = 0;
     private static boolean textureFailed = false;
-    private static long tick = 0;
+    private static long sampleNanos, floodNanos, uploadNanos;
+    private static long discarded;
 
     /**
      * The invalidation chain, one counter per link: a block change was seen, a chunk arrived, a field was
@@ -163,12 +186,12 @@ public final class LightFields {
             BlockPos origin = lamp.offset(-MAX_LEVEL, -MAX_LEVEL, -MAX_LEVEL);
             if (!field.origin.equals(origin)) {
                 field.origin = origin;
-                field.dirty = true;
+                field.invalidate();
             }
             // The pocket moved (a plot can grow), so the air rule changed with it.
-            if (plot != null && !plot.equals(field.plot)) {
+            if (!java.util.Objects.equals(plot, field.plot)) {
                 field.plot = plot;
-                field.dirty = true;
+                field.invalidate();
             }
         }
         // The lamp's brightness IS the field's level now, so it is also its reach: a level of twelve is twelve
@@ -180,7 +203,7 @@ public final class LightFields {
         int wanted = Math.max(1, Math.min(MAX_LEVEL, lightLevel));
         if (field.level != wanted) {
             field.level = wanted;
-            field.dirty = true;
+            field.invalidate();
             levelChanges++;
         }
         // Zero means "no field", so the layer is stored one-based. Two different things can leave it at zero and
@@ -190,10 +213,7 @@ public final class LightFields {
         //   never spread  -- the flood could not leave the lamp's own cell (a lamp sealed inside a full block),
         //                    so a non-zero w would publish an all-zero field and the lamp's light would vanish
         //                    instead of falling back to the ray model.
-        // The layer is assigned in upload(), one tick behind this call, so a lamp is published one tick after it
-        // first appears. `useful` is likewise only set by the flood, so this reads the previous tick's answer --
-        // which is exactly right, because the texture it would sample was written in that same tick.
-        boolean published = field.layer >= 0 && field.useful;
+        boolean published = field.published();
         // The origin is written only when the slot will actually be read. The array keeps its values from the
         // previous tick, so a slot that stops carrying a field would otherwise hand the shader an origin it is
         // never meant to combine with any w -- and a light that moved to a different slot leaves its old origin
@@ -227,36 +247,58 @@ public final class LightFields {
         FIELDS.keySet().removeIf(key -> !live.contains(key));
     }
 
-    /**
-     * Rebuild and upload every field that is dirty. Called once a tick from the light list.
-     *
-     * <p>Bounded by MAX_FIELDS rebuilt boxes per tick, and a field whose lamp and blocks have not changed is not
-     * touched at all, so the usual cost is zero. It used to stop after the first one, which starved the queue -- see
-     * the note in the body.
-     */
-    static void tick(ClientLevel level) {
-        tick++;
-        // Re-asserted every tick: the unit is this mod's own, and binding it costs two state changes. If anything
-        // resets the texture unit table the field would otherwise silently stop arriving, which is the one failure
-        // this whole hunt kept running into.
+    static void clear() {
+        FIELDS.clear();
+    }
+
+    /** Publish completed fields before the light list reads texture layers. Never wait for the worker. */
+    static void publishCompleted() {
         bindFieldUnit();
-        if (level == null || FIELDS.isEmpty()) return;
-        // Every dirty field, not one per tick.
-        //
-        // This used to return after the first rebuild, so the queue was served one lamp per tick. That is fine
-        // with one lamp and wrong with several: placing or breaking blocks marks every field whose box contains the
-        // change, and a newly placed lamp -- which starts dirty and has nothing in its layer yet -- simply waited
-        // behind them. Its layer stayed zero, so it lit nothing that samples the field, while everything drawn by
-        // another path still responded. Sixteen rebuilds in one tick is the worst case (MAX_FIELDS), and a rebuild
-        // is a 32^3 walk, so serving them all is cheaper than a lamp that never arrives.
-        for (Field field : FIELDS.values()) {
-            if (!field.dirty) continue;
+        for (var it = PENDING.iterator(); it.hasNext();) {
+            Pending job = it.next();
+            if (!job.future.isDone()) continue;
+            it.remove();
+            Field field = job.field;
+            field.running = false;
+            if (FIELDS.get(job.key) != field || field.revision != job.revision) {
+                discarded++;
+                continue;
+            }
+            try {
+                FloodResult result = job.future.get();
+                floodNanos += result.nanos;
+                field.cost = result.cost;
+                field.levels = result.levels;
+                field.useful = result.useful;
+                long start = System.nanoTime();
+                upload(field);
+                uploadNanos += System.nanoTime() - start;
+                field.uploadedOrigin = field.origin;
+                rebuilds++;
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                field.invalidate();
+                return;
+            } catch (ExecutionException ex) {
+                com.mojang.logging.LogUtils.getLogger().error("SLO light field propagation failed", ex.getCause());
+            }
+        }
+    }
+
+    /** Snapshot dirty fields with at most one job per field and a bounded queue across world changes. */
+    static void schedule(ClientLevel level) {
+        if (level == null || textureFailed) return;
+        for (var entry : FIELDS.entrySet()) {
+            if (PENDING.size() >= MAX_FIELDS) break;
+            Field field = entry.getValue();
+            if (!field.dirty || field.running) continue;
+            long start = System.nanoTime();
+            byte[] cost = readCosts(level, field);
+            sampleNanos += System.nanoTime() - start;
+            int light = field.level;
             field.dirty = false;
-            rebuilds++;
-            // A block change inside the box makes the cached costs stale; re-read them, then flood.
-            fillCosts(level, field);
-            flood(field);
-            upload(field);
+            field.running = true;
+            PENDING.add(new Pending(entry.getKey(), field, field.revision, WORKER.submit(() -> flood(cost, light))));
         }
     }
 
@@ -283,7 +325,7 @@ public final class LightFields {
             // lattice such a field lives on -- so one test serves both, and it has to be the field's own
             // origin rather than a world position.
             if (inside(field.origin, pos)) {
-                field.dirty = true;
+                field.invalidate();
                 dirtyMarks++;
             }
         }
@@ -316,7 +358,7 @@ public final class LightFields {
         for (Field field : FIELDS.values()) {
             // A field on a body lives at the body's plot, so its plot column is the one that matters; a
             // ground lamp's own column is the world's. Both are simply `origin`, which is the point.
-            if (overlaps(field.origin, minX, minZ)) { field.dirty = true; dirtyMarks++; }
+            if (overlaps(field.origin, minX, minZ)) { field.invalidate(); dirtyMarks++; }
         }
     }
 
@@ -346,7 +388,7 @@ public final class LightFields {
      * that blocks light outright is the ceiling. Read from the level, not from a table, so a packed ice
      * pane or a modded transparent block behaves the way the game says it does.
      */
-    private static void fillCosts(ClientLevel level, Field field) {
+    private static byte[] readCosts(ClientLevel level, Field field) {
         // Only the cells the flood can possibly reach.
         //
         // The box is 32 cells a side because that is what a level-15 light needs: vanilla decays one level per
@@ -358,8 +400,9 @@ public final class LightFields {
         // block states more than `level` cells from the lamp is wasted. This used to read all 32768 cells whatever
         // the lamp's strength was. A dim lamp now costs the small fraction it should, and the count only grows with
         // the reach that actually propagates.
-        java.util.Arrays.fill(field.cost, (byte) 0);
+        byte[] costs = new byte[CELLS];
         int reach = Math.max(1, Math.min(MAX_LEVEL, field.level));
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int lo = Math.max(0, MAX_LEVEL - reach);
         int hi = Math.min(SIZE - 1, MAX_LEVEL + reach);
         for (int z = lo; z <= hi; z++) {
@@ -371,7 +414,7 @@ public final class LightFields {
                     if (Math.abs(x - MAX_LEVEL) + Math.abs(y - MAX_LEVEL) + Math.abs(z - MAX_LEVEL) > reach) continue;
                     // The field's own lattice: on the ground the world's blocks, on a body the blocks in its
                     // plot, which is the only place a hull exists at all.
-                    BlockPos pos = field.origin.offset(x, y, z);
+                    pos.set(field.origin.getX() + x, field.origin.getY() + y, field.origin.getZ() + z);
                     // Outside the plot, the level's ground at those coordinates is not this ship's world. It is
                     // rock that happens to live twenty million blocks away, and letting it stop the flood is
                     // what kept a ship lamp's light inside the hull. Treat it as air: the hull still occludes
@@ -380,20 +423,18 @@ public final class LightFields {
                     if (field.plot != null && !field.plot.contains(pos.getX(), pos.getZ())) continue;
                     var state = level.getBlockState(pos);
                     int cost = state.getLightBlock(level, pos);
-                    field.cost[rowBase + x] = (byte) Math.max(0, Math.min(15, cost));
+                    costs[rowBase + x] = (byte) Math.max(0, Math.min(MAX_LEVEL, cost));
                 }
             }
         }
+        return costs;
     }
 
     /** Breadth-first, vanilla's rule: every neighbour costs one plus its own block's cost. */
-    private static void flood(Field field) {
-        java.util.Arrays.fill(field.levels, (byte) 0);
-        // Re-decided by this flood, never inherited from the last one. A lamp whose brightness was turned down
-        // to the point where it cannot reach anything used to keep the previous flood's useful=true and publish
-        // an empty field, which reads as "the lamp is on, the light is here, and it lights nothing".
-        field.useful = false;
-        int[] queue = field.queue;
+    static FloodResult flood(byte[] cost, int sourceLevel) {
+        long start = System.nanoTime();
+        byte[] levels = new byte[CELLS];
+        int[] queue = FLOOD_QUEUE.get();
         int head = 0;
         int tail = 0;
         int lamp = index(MAX_LEVEL, MAX_LEVEL, MAX_LEVEL);
@@ -401,24 +442,25 @@ public final class LightFields {
         // light cost would stop the flood at its first step and leave an empty field -- which reads exactly
         // like a lamp that does not light at all. Vanilla never has this problem because its light sources
         // are not full blocks; ours are, so the origin is exempted here.
-        field.cost[lamp] = 0;
-        field.levels[lamp] = (byte) field.level;
+        cost[lamp] = 0;
+        levels[lamp] = (byte) sourceLevel;
         queue[tail++] = lamp;
         while (head < tail) {
             int cell = queue[head++];
-            int level = field.levels[cell] & 0xFF;
+            int level = levels[cell] & 0xFF;
             if (level <= 1) continue;
             int x = cell & 31;
             int y = (cell >> 5) & 31;
             int z = (cell >> 10) & 31;
-            if (x > 0) tail = spread(field, queue, tail, cell - 1, level);
-            if (x < SIZE - 1) tail = spread(field, queue, tail, cell + 1, level);
-            if (y > 0) tail = spread(field, queue, tail, cell - 32, level);
-            if (y < SIZE - 1) tail = spread(field, queue, tail, cell + 32, level);
-            if (z > 0) tail = spread(field, queue, tail, cell - 1024, level);
-            if (z < SIZE - 1) tail = spread(field, queue, tail, cell + 1024, level);
+            if (x > 0) tail = spread(cost, levels, queue, tail, cell - 1, level);
+            if (x < SIZE - 1) tail = spread(cost, levels, queue, tail, cell + 1, level);
+            if (y > 0) tail = spread(cost, levels, queue, tail, cell - 32, level);
+            if (y < SIZE - 1) tail = spread(cost, levels, queue, tail, cell + 32, level);
+            if (z > 0) tail = spread(cost, levels, queue, tail, cell - 1024, level);
+            if (z < SIZE - 1) tail = spread(cost, levels, queue, tail, cell + 1024, level);
         }
-        markSolid(field);
+        markSolid(cost, levels);
+        return new FloodResult(cost, levels, tail > 1, System.nanoTime() - start);
     }
 
     /**
@@ -435,9 +477,9 @@ public final class LightFields {
      * <p>Applied after the flood, never before: {@code spread} compares the byte against the level it wants to
      * write, so a flag set earlier would make every opaque cell look as though it were already lit.
      */
-    private static void markSolid(Field field) {
+    private static void markSolid(byte[] cost, byte[] levels) {
         for (int cell = 0; cell < CELLS; cell++) {
-            if ((field.cost[cell] & 0xFF) >= MAX_LEVEL) field.levels[cell] |= SOLID_BIT;
+            if ((cost[cell] & 0xFF) >= MAX_LEVEL) levels[cell] |= SOLID_BIT;
         }
     }
 
@@ -449,12 +491,11 @@ public final class LightFields {
         return value & (SOLID_BIT - 1);
     }
 
-    private static int spread(Field field, int[] queue, int tail, int cell, int level) {
-        int next = level - 1 - (field.cost[cell] & 0xFF);
+    private static int spread(byte[] cost, byte[] levels, int[] queue, int tail, int cell, int level) {
+        int next = level - 1 - (cost[cell] & 0xFF);
         if (next <= 0) return tail;
-        if ((field.levels[cell] & 0xFF) >= next) return tail;
-        field.levels[cell] = (byte) next;
-        field.useful = true;
+        if ((levels[cell] & 0xFF) >= next) return tail;
+        levels[cell] = (byte) next;
         if (tail < queue.length) queue[tail++] = cell;
         return tail;
     }
@@ -767,7 +808,7 @@ public final class LightFields {
     static float layerFor(String key) {
         if (key == null) return 0.0F;
         Field field = FIELDS.get(key);
-        if (field == null || field.layer < 0 || !field.useful) return 0.0F;
+        if (field == null || !field.published()) return 0.0F;
         return field.layer + 1.0F;
     }
 
@@ -813,7 +854,7 @@ public final class LightFields {
                     .append(" layer=").append(field.layer)
                     // The published value, one-based: this is the number the shader tests with w > 0. A zero
                     // here is a lamp on the vanilla model that is drawing the ray fallback instead of a field.
-                    .append(" w=").append(field.layer < 0 || !field.useful ? 0 : field.layer + 1)
+                    .append(" w=").append(field.published() ? field.layer + 1 : 0)
                     .append(" useful=").append(field.useful)
                     // Whether the flood is treating the ground outside the plot as air. A false here means the
                     // plot could not be asked, and the light stops at the hull exactly as it did before this
@@ -978,7 +1019,9 @@ public final class LightFields {
      */
     private static String invalidations() {
         return "inv(change=" + blockChanges + " chunk=" + chunkLoads + " level=" + levelChanges
-                + " marks=" + dirtyMarks + " rebuild=" + rebuilds + ')';
+                + " marks=" + dirtyMarks + " rebuild=" + rebuilds + " pending=" + PENDING.size()
+                + " discarded=" + discarded + " totalMs[sample/flood/upload]="
+                + sampleNanos / 1_000_000 + '/' + floodNanos / 1_000_000 + '/' + uploadNanos / 1_000_000 + ')';
     }
 
     /** Levels at the lamp cell and the four cells out along +X, and the block cost of the first of them. */

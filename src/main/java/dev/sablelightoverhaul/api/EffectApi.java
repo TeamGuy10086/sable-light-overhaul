@@ -213,8 +213,8 @@ public final class EffectApi {
      * mod fits its effect size to — it is NOT a damage figure, and blast resistant blocks lower it by stopping
      * the blast's own rays.
      *
-     * <p>{@code direction} is null for every explosion this mod produces today: a charge has no aim, and the
-     * field is here for sources that do have one. {@code reach} is measured, not modelled -- the farthest
+     * <p>{@code direction} is the world-space outward surface normal for a detected hull contact, otherwise
+     * null for undirected explosions. {@code reach} is measured, not modelled -- the farthest
      * block the blast walked through in each of the eight octants, so it is the shape the blast actually had.
      *
      * <p>{@code yield} is the charge ({@code Explosion.radius()}), already passed through the fallback that

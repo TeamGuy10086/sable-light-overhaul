@@ -31,6 +31,11 @@ final class LaserBeamMesh {
 
     static void draw(VertexConsumer out, LaserTestRenderer.Material material, Vec3 start, Vec3 axis,
                      double length, double tick, long seed, boolean blocked, double energy) {
+        draw(out,material,material,start,axis,length,tick,seed,blocked,energy);
+    }
+
+    static void draw(VertexConsumer out,LaserTestRenderer.Material material,LaserTestRenderer.Material outerMaterial,
+                     Vec3 start,Vec3 axis,double length,double tick,long seed,boolean blocked,double energy){
         Vec3 side = axis.cross(Math.abs(axis.y) > .9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
         Vec3 up = axis.cross(side);
         Vec3 across = axis.cross(start).normalize();
@@ -47,10 +52,51 @@ final class LaserBeamMesh {
             emitInnerTube(out, coreMaterial, start, axis, side, up, length, flowTick, seed, blocked);
         }
         if (coreGain > 0) emitCoreEnd(out, coreMaterial, start, axis, side, up, length, blocked, false);
-        if (coreGain > 0) emitCoreEnd(out, coreMaterial, start, axis, side, up, length, blocked, true);
+        if (coreGain > 0 && !blocked) emitCoreEnd(out, coreMaterial, start, axis, side, up, length, false, true);
         emitFilaments(out, material, start, axis, across, length, segments, flowTick, seed, blocked, energy);
-        emitFringe(out, material.scaled(energy * energy), start, axis, across, length, segments, flowTick, seed, blocked);
-        emitWisps(out, material.scaled(energy), start, axis, side, up, across, length, flowTick, seed);
+        emitFringe(out, outerMaterial.scaled(energy * energy), start, axis, across, length, segments, flowTick, seed, blocked);
+        emitWisps(out, outerMaterial.scaled(energy), start, axis, side, up, across, length, flowTick, seed);
+    }
+
+    // Impact ejecta use the beam palette, opaque filament cores and geometric breaks.
+    static void drawImpactJet(VertexConsumer out, LaserTestRenderer.Material material, Vec3 root,
+                              Vec3 control, Vec3 tip, double radius, double time, long seed) {
+        Vec3 axis = tip.subtract(root).normalize();
+        if (axis.lengthSqr() < .5 || radius <= 0) return;
+        Vec3 side = axis.cross(Math.abs(axis.y) > .9 ? new Vec3(1,0,0) : new Vec3(0,1,0)).normalize();
+        Vec3 up = axis.cross(side);
+        for (int strand = 0; strand < 3; strand++) {
+            long strandSeed = seed + strand * 173;
+            Point[] previous = new Point[6], next = new Point[6];
+            double previousDensity = 1;
+            for (int ring = 0; ring <= 16; ring++) {
+                double t = ring / 16.0, u = 1 - t;
+                double flow = t * 5 - time * .70;
+                double ripple = noise(flow, strandSeed);
+                double density = t < .45 ? 1 : noise(flow * 1.7, strandSeed + 13);
+                Vec3 center = root.scale(u*u).add(control.scale(2*u*t)).add(tip.scale(t*t));
+                double drift = strand == 0 ? 0 : (strand == 1 ? 1 : -1) * radius * (.85 + t);
+                center = center.add(side.scale(drift + radius * .3 * t * (ripple - .5)));
+                double width = radius * (strand == 0 ? .75 : .23) * (1 - .92*t) * (.72 + .28*ripple);
+                for (int face = 0; face < 6; face++) {
+                    double angle = face * Math.PI / 3;
+                    int color = warmColor(.94 + .06*ripple, face < 4 ? 1 : .77);
+                    next[face] = new Point(center.add(side.scale(width*Math.cos(angle)))
+                        .add(up.scale(width*Math.sin(angle))), color, 255);
+                }
+                if (ring > 0 && Math.min(previousDensity, density) > .27) {
+                    for (int face = 0; face < 6; face++) {
+                        int k = (face + 1) % 6;
+                        quad(out, material, previous[face], previous[k], next[k], next[face]);
+                        quad(out, material, next[face], next[k], previous[k], previous[face]);
+                    }
+                }
+                Point[] swap = previous;
+                previous = next;
+                next = swap;
+                previousDensity = density;
+            }
+        }
     }
 
     private static void emitInnerTube(VertexConsumer out, LaserTestRenderer.Material material, Vec3 start,
@@ -247,6 +293,17 @@ final class LaserBeamMesh {
     }
 
     private static void quad(VertexConsumer out, LaserTestRenderer.Material material, Point a, Point b, Point c, Point d) {
+        a=new Point(material.position(a.position),a.color,a.alpha);
+        b=new Point(material.position(b.position),b.color,b.alpha);
+        c=new Point(material.position(c.position),c.color,c.alpha);
+        d=new Point(material.position(d.position),d.color,d.alpha);
+        if(material.clip()!=null){
+            material.clip().quad(out,material,new BeamSurfaceClip.Vertex(a.position,a.color,a.alpha),
+                new BeamSurfaceClip.Vertex(b.position,b.color,b.alpha),
+                new BeamSurfaceClip.Vertex(c.position,c.color,c.alpha),
+                new BeamSurfaceClip.Vertex(d.position,d.color,d.alpha));
+            return;
+        }
         material.vertex(out, a.position, a.color, a.alpha);
         material.vertex(out, b.position, b.color, b.alpha);
         material.vertex(out, c.position, c.color, c.alpha);
@@ -287,7 +344,7 @@ final class LaserBeamMesh {
         return t * t * (3 - 2 * t);
     }
 
-    private static int warmColor(double intensity, double warmth) {
+    static int warmColor(double intensity, double warmth) {
         double heat = Math.clamp((intensity * (.40 + .60 * (126 + 126 * warmth) / 255) - .22) / .72, 0, 1);
         int red = (int)(255 * (.46 + .54 * smoothUnit(heat / .64)));
         int green = (int)(255 * (.025 + .96 * smoothUnit((heat - .25) / .74)));

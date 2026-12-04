@@ -139,10 +139,10 @@ $surfaceDistance = if ($Mellow) { 'slo_scene_distance(texcoord, false)' } elseif
 $aperture += "        vec3 plasmaSurface = plasmaRay * $surfaceDistance;$nl"
 $aperture += "        vec3 plasmaRadiance = vec3(0.0); float plasmaTransmission = 1.0;$nl"
 for ($i = 0; $i -lt 4; $i++) {
-    $aperture += "        if (sloPlasmaStart$i.w > 0.0) { vec4 plasma = slo_plasma_light(plasmaRay, plasmaSurface, sloPlasmaStart$i, sloPlasmaAxis$i, sloPlasmaFlow$i, sloBeamVolume); plasma *= (1.0 - sloPlasmaExtinction[$i]); plasmaRadiance += plasma.rgb; plasmaTransmission *= 1.0 - plasma.a; }$nl"
-    if (!$Complementary -and !$Mellow) { $aperture += "        if (sloPlasmaStart$i.w > 0.0) plasmaRadiance += (1.0 - sloPlasmaExtinction[$i]) * slo_plasma_lens(sloPlasmaStart$i, sloPlasmaAxis$i, gl_FragCoord.xy / view_res, view_res.x / view_res.y, -front_position_view.z);$nl" }
+    $aperture += "        if (sloPlasmaStart$i.w > 0.0) { vec4 plasma = slo_plasma_light(plasmaRay, plasmaSurface, sloPlasmaStart$i, sloPlasmaAxis$i, sloPlasmaFlow$i, sloBeamVolume, $i); plasma *= (1.0 - sloPlasmaExtinction[$i]); plasmaRadiance += plasma.rgb; plasmaTransmission *= 1.0 - plasma.a; }$nl"
+    if (!$Complementary -and !$Mellow) { $aperture += "        if (sloPlasmaStart$i.w > 0.0) plasmaRadiance += (1.0 - sloPlasmaExtinction[$i]) * slo_plasma_lens(sloPlasmaStart$i, sloPlasmaAxis$i, gl_FragCoord.xy / view_res, view_res.x / view_res.y, -front_position_view.z, $i);$nl" }
 }
-$aperture += "        if (plasmaRadiance.r > 0.0) fragment_color.rgb = fragment_color.rgb * mix(1.0, plasmaTransmission, sloPlasmaVolumeMix) + plasmaRadiance;$nl"
+$aperture += "        if (max(plasmaRadiance.r, max(plasmaRadiance.g, plasmaRadiance.b)) > 0.0) fragment_color.rgb = fragment_color.rgb * mix(1.0, plasmaTransmission, sloPlasmaVolumeMix) + plasmaRadiance;$nl"
 $aperture += "    }$nl"
 if (!$Complementary -and !$Mellow) { $aperture += "#endif$nl" }
 

@@ -19,6 +19,17 @@ class AcceptedDefaultsTest {
         var raw=new TomlParser().parse(Files.readString(Path.of("src/test/resources/defaults/"+side+".toml")));
         var expected=flatten(raw,"");assertEquals(count,expected.size());
         if(side.equals("client")) { expected.put("spotlights.beam.samples",12); expected.put("flares.glowShrinkDistance",160.0);
+            expected.put("budgets.cpuCollisionFragmentFraction",1.0/3);
+            expected.put("particles.muzzle.airPatrolSmoothbore.enabled",true);
+            expected.put("particles.muzzle.airPatrolSmoothbore.puffs",12);
+            expected.put("particles.muzzle.airPatrolSmoothbore.scale",1.0);
+            expected.put("particles.muzzle.airPatrolSmoothbore.hotSeconds",.18);
+            expected.put("particles.muzzle.airPatrolSmoothbore.smokeSeconds",1.8);
+            expected.put("particles.muzzle.airPatrolSmoothbore.spread",1.4);
+            expected.put("particles.muzzle.airPatrolSmoothbore.travel",1.8);
+            expected.put("particles.muzzle.airPatrolSmoothbore.opacity",.58);
+            expected.put("particles.muzzle.airPatrolSmoothbore.spin",.8);
+            expected.put("explosions.impactVisual.minimumPowerParticleFraction",.6);
             // New 560 defaults; the accepted old snapshot remains unchanged.
             expected.put("particles.muzzle.bigCannon.thermalSmoke.enabled",true);
             expected.put("particles.muzzle.bigCannon.thermalSmoke.scale",1.1925000000000001);

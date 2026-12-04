@@ -24,7 +24,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class ApSparks {
  private ApSparks(){}
- private static final org.joml.Matrix4d POSE=new org.joml.Matrix4d();
  /**
   * Registers this client's block hit listener, once, from the client bootstrap.
   *
@@ -57,7 +56,7 @@ public final class ApSparks {
  /** One hit's worth of sparks, along {@code direction} (already the direction CBC chose). */
  public static void fire(Level level,Vec3 at,Vec3 direction,boolean bounced,net.minecraft.world.entity.EntityType<?> projectile){
   if(!ExtraConfig.AP_ENABLED.get())return;
-  direction=toWorld(level,at,direction);
+  // CBC and external block-hit producers supply world-space spray vectors.
   if(direction.lengthSqr()<1.0E-8||!Double.isFinite(direction.x)||!Double.isFinite(direction.y)||!Double.isFinite(direction.z))return;
   Vec3 base=direction.normalize();
   // Two axes across the spray, so a cone can be built without a lookup for every particle.
@@ -105,17 +104,6 @@ public final class ApSparks {
      true,at.x,at.y,at.z,shot.x,shot.y,shot.z);
   }
  }
- /**
-  * Puts a spray direction back into world space when the hit was on a Sable physics body.
-  *
-  * <p>CBC derives that direction from the hit block's surface normal, and the whole hit happens inside
-  * the body's own plot frame: the packet's position is brought back to world space but the direction is
-  * not, so on a sub-level it points along the ship's axes instead of the world's. That is what made a
-  * ricochet off a hull read as straight up or down no matter which side was hit. The body's render pose
-  * is exactly the plot-to-world transform, so rotating the direction by it puts the spray back on the
-  * surface. When the position is not inside any body -- every ordinary block hit, and every hit while
-  * Sable is absent -- the direction is returned untouched.
-  */
  /** Whether this projectile is one of the shells listed as a big one. Path fragments, case sensitive. */
  private static boolean matchesBigShell(String path){
   if(path==null)return false;
@@ -123,24 +111,5 @@ public final class ApSparks {
    if(name!=null&&!name.isEmpty()&&path.contains(name))return true;
   }
   return false;
- }
- private static Vec3 toWorld(Level level,Vec3 at,Vec3 direction){
-  if(direction.lengthSqr()<1.0E-8||!(level instanceof net.minecraft.client.multiplayer.ClientLevel client))return direction;
-  try{
-   var container=dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(client);
-   if(container==null)return direction;
-   var box=new net.minecraft.world.phys.AABB(at.x-.5,at.y-.5,at.z-.5,at.x+.5,at.y+.5,at.z+.5);
-   for(var ship:container.queryIntersecting(new dev.ryanhcode.sable.companion.math.BoundingBox3d(box))){
-    if(!(ship instanceof dev.ryanhcode.sable.sublevel.ClientSubLevel body)||body.isRemoved())continue;
-    var pose=body.renderPose(0.0F);
-    if(pose==null)continue;
-    pose.bakeIntoMatrix(POSE);
-    POSE.setTranslation(0.0,0.0,0.0);
-    var rotated=new org.joml.Vector3f((float)direction.x,(float)direction.y,(float)direction.z);
-    POSE.transformDirection(rotated);
-    return new Vec3(rotated.x(),rotated.y(),rotated.z());
-   }
-  }catch(Throwable absentOrUnavailable){/* Sable absent, or a body that cannot answer: keep CBC's value */}
-  return direction;
  }
 }

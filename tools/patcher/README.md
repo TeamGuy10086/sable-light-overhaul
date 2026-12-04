@@ -9,6 +9,7 @@ Three Windows x64 GUI executables apply the Sable Light Overhaul 0.1.717 adapter
 | Photon | voxy-support snapshot `ba11ae2ad9d506c3a2fd9ca10c317be259b94d69` (2025-10-26) |
 | Complementary | Unbound r5.8.1; also Unbound r5.8.1 + Euphoria Patches 1.9.3 |
 | Mellow | v3.5 |
+| Complementary-Reimagined-Euphoria (separate payload / EXE) | Reimagined r5.9.3 + Euphoria Patches 1.10.5, matching the validated source fingerprint |
 
 Original author download links:
 
@@ -56,6 +57,16 @@ python -m pip install -r requirements-build.txt
 python -m unittest discover -s . -p 'test_*.py' -v
 python build_exes.py payloads dist --release 0.3.4
 ```
+
+Build the separate Reimagined / Euphoria executable with:
+
+```powershell
+python build_exes.py payloads dist --release 0.3.4 --family Complementary-Reimagined-Euphoria
+```
+
+Its adapter generator is `patch/apply-reimagined-euphoria.py SOURCE_FOLDER OUTPUT_FOLDER`.
+It uses the shared Complementary rendering adapter and validates the new source independently.
+Compiler validation does not replace in-game visual verification.
 
 For an unfrozen development GUI, copy the desired payload to `payload.json.gz` beside `app.py`, then run `python app.py`. Build with Python 3.12 x64 on Windows. All three executables share the same `app.py` and `engine.py` and differ only in embedded payload and branding. The builder's staging folder is an author-side intermediate, not an installation destination.
 

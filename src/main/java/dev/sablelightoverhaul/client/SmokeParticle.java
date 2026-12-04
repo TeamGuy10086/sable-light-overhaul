@@ -12,15 +12,9 @@ import net.minecraft.client.particle.SpriteSet;
  *
  * <p>Two page fields drive it -- how thick the plume leaves the pipe and how much of its life it spends
  * thinning out (see {@link ParticleFade}) -- neither of which the vanilla particle it replaces could be
- * told. Everything else is deliberately vanilla-like: it rises because the vent gives it an upward
- * velocity and because of a small buoyancy here, it does not collide, and it is drawn on the vanilla
- * translucent particle sheet, which is the one render type this project has actually seen work under a
- * shader pack.
- *
- * <p>It shares that sheet with other mods' smoke, which is a deliberate choice: a vent emits a handful
- * of particles at a time, not the burst a cannon or a shockwave does, so the 16384-slot queue is not
- * something it can flood -- and unlike the shockwave's own queue, this render type is known to survive
- * Iris.
+ * told. Motion remains vanilla-like and collision-free. When the owned smoke layer is available,
+ * the same single atlas quad joins the shared resolution budget; otherwise it retains the vanilla
+ * translucent sheet fallback.
  */
 public final class SmokeParticle extends WindborneParticle {
     /** Upward acceleration per tick: what turns a puff into a plume once the vent's own speed is spent. */
@@ -63,7 +57,20 @@ public final class SmokeParticle extends WindborneParticle {
     }
 
     @Override public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        return MuzzleParticleLayer.ribbonReady()?MuzzleParticleLayer.TYPE:ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    }
+
+    @Override public void render(com.mojang.blaze3d.vertex.VertexConsumer out,net.minecraft.client.Camera camera,float partial) {
+        if(!MuzzleParticleLayer.ribbonReady()){super.render(out,camera,partial);return;}
+        if(SmokeResolution.capture(this))return;
+        float size=getQuadSize(partial);
+        MuzzleSmokeMesh.draw(out,camera,x,y,z,xo,yo,zo,partial,size,
+            net.minecraft.util.Mth.lerp(partial,oRoll,roll),getU0(),getU1(),getV0(),getV1(),
+            rCol,gCol,bCol,alpha,MuzzleParticleLayer.markLight(getLightColor(partial),false));
+    }
+
+    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(float partial) {
+        return new net.minecraft.world.phys.AABB(x,y,z,x,y,z).inflate(getQuadSize(partial));
     }
 
     /** Registered from {@code ClientBootstrap}; the frames come from {@code particles/smoke.json}. */

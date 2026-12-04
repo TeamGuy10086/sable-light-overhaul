@@ -24,7 +24,8 @@ class TargetBytecodeTest {
             // The sampler half of the same bridge: the vanilla light field has to be a dynamic 3D sampler, and
             // a SamplerHolder is only available where Iris builds its samplers, not where it builds its
             // uniforms. Same containment, same optionality, same gate.
-            "dev/sablelightoverhaul/mixin/IrisFieldSamplerMixin.class");
+            "dev/sablelightoverhaul/mixin/IrisFieldSamplerMixin.class",
+            "dev/sablelightoverhaul/mixin/IrisSamplerDedupMixin.class");
 
     @Test void irisLinkageIsConfinedToTheOptionalBridge() throws IOException {
         var root = Path.of("build/classes/java/main");
@@ -173,12 +174,19 @@ class TargetBytecodeTest {
         assertTrue(java.util.regex.Pattern.compile("out\\[base \\+ 3\\]\\s*=").matcher(body).find(),
                 "slot() must write the slot's fourth component: the shader reads it as the layer, and a slot "
                         + "left at zero is a lamp on the vanilla model that silently draws the ray fallback");
-        assertTrue(java.util.regex.Pattern.compile("field\\.layer\\s*>=\\s*0").matcher(body).find(),
-                "the layer is assigned one tick after the slot is first filled, so an unassigned layer has to "
-                        + "keep w at zero rather than publish a layer the texture has not been written at");
-        assertTrue(body.contains("field.useful"),
+        assertTrue(body.contains("field.published()") && body.contains("published ? field.layer + 1 : 0.0F"),
+                "the slot must publish only the layer of a completed field");
+        var publication = java.util.regex.Pattern.compile(
+                "(?s)boolean published\\(\\)\\s*\\{(.*?)\\}").matcher(lightFields);
+        assertTrue(publication.find(), "the field needs a shared publication guard");
+        String guard = publication.group(1);
+        assertTrue(java.util.regex.Pattern.compile("layer\\s*>=\\s*0").matcher(guard).find(),
+                "an unassigned layer must keep w at zero");
+        assertTrue(guard.contains("useful"),
                 "a field that never spread must not be published: a non-zero w for an all-zero field makes the "
                         + "lamp vanish instead of falling back to the ray model");
+        assertTrue(guard.contains("origin.equals(uploadedOrigin)"),
+                "a moved lamp must wait for a field uploaded at its new origin");
         assertTrue(java.util.regex.Pattern.compile("out\\[base\\]\\s*=").matcher(body).find(),
                 "the origin has to be written in slot() too, not left over from whichever lamp held this slot "
                         + "last tick: a stale origin with a fresh layer samples the wrong part of the texture");

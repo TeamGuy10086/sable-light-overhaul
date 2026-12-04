@@ -128,6 +128,28 @@ public final class ProjectileStreaks {
         Streak p=ACTIVE.get(id);
         if(p!=null){p.mathHold=hold;p.updated=visualTick;p.frameExposure=frameExposure;}
     }
+    /** Lock the first explicit source cap on this individual mathematical tracer. */
+    public static void mathLengthLimit(long id,double declared){
+        if(!Double.isFinite(declared)||declared<.1||declared>128)return;
+        var p=ACTIVE.get(id);
+        if(p!=null&&p.math&&p.autocannon)p.sourceLength=dev.sablelightoverhaul.TracerSourcePolicy.lock(p.sourceLength,declared);
+    }
+    public static void mathStyle(long id,dev.sablelightoverhaul.TracerSourcePolicy.Style style,Vec3 origin){
+        if(style==null)return;var p=ACTIVE.get(id);
+        if(p==null||!p.math||!p.autocannon)return;
+        if(!p.sourceStyleLocked){p.sourceLength=style.length();p.sourceMinimum=style.minimumTravel();p.sourceStyleLocked=true;}
+        if(p.sourceOrigin==null&&origin!=null)p.sourceOrigin=origin;
+    }
+    /** Temporary prediction barrier, separate from authoritative terminal geometry. */
+    public static void mathVisualLimit(long id, double time) {
+        var streak = ACTIVE.get(id);
+        if (streak != null && streak.math && !streak.finished) streak.visualLimit = time;
+    }
+    public static void bodyFrame(long id,String type,Vec3 center,Vec3 heading){
+        if(!dev.sablelightoverhaul.api.ClientProjectileModelsApi.enabled(type))return;
+        var p=ACTIVE.get(id);if(p!=null){p.bodyType=type;p.bodyCenter=center;p.bodyHeading=heading;p.bodyFrame=frameNumber;}
+    }
+    public static void body(long id,String type){if(!dev.sablelightoverhaul.api.ClientProjectileModelsApi.enabled(type))return;var p=ACTIVE.get(id);if(p!=null)p.bodyType=type;}
     public static boolean active(long id){var p=ACTIVE.get(id);return p!=null&&p.isAlive()&&ExtraConfig.STREAK_ENABLED.get();}
     public static void finish(long id){
         var p=ACTIVE.get(id);
@@ -186,6 +208,14 @@ public final class ProjectileStreaks {
     private static boolean finite(Vec3 p){return Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z);}
     private static double baseWidth(boolean autocannon){
         return (autocannon ? ExtraConfig.STREAK_AUTO_WIDTH : ExtraConfig.STREAK_WIDTH).get();
+    }
+    static double tracerWidth(double base, double max, double pixels, double focal, double nearDepth) {
+        return Math.min(max, Math.max(base, pixels * Math.max(0, nearDepth) / Math.max(1, focal)));
+    }
+
+    /** Full world width, after minimum-pixel expansion. Known fin HE only; never grow a narrower line. */
+    static double modelWidth(String type,double width){
+        return "wolfsmobs:drake_fin_he_shell".equals(type)?Math.min(width,.05):width;
     }
     static boolean canReconnect(long elapsed,Vec3 visible,Vec3 from,Vec3 to,Vec3 motion){
         double tolerance=Math.min(MAX_PREDICTION_DISTANCE,Math.max(2,motion.length()*2));
@@ -257,14 +287,22 @@ public final class ProjectileStreaks {
         private final ArrayDeque<Step> steps=new ArrayDeque<>();
         private long updated,mathState,finishedAt;
         private double lastMathDrawTime=Double.NaN,mathFinishStart;
+        private double visualLimit=Double.POSITIVE_INFINITY;
         private float lastMathDrawPartial;
         private long submittedFrame=Long.MIN_VALUE;
         private double submittedTime, exposureFrom;
         private final boolean autocannon,flak;
         private boolean math,mathHold,finished,measured,frameExposure;
+        private double sourceLength=Double.NaN;
+        private boolean sourceStyleLocked;
+        private double sourceMinimum;
+        private Vec3 sourceOrigin;
         private Step prediction;
         private boolean predictionChecked;
         private Vec3 motion;
+        private String bodyType;
+        private Vec3 bodyCenter,bodyHeading;
+        private long bodyFrame=Long.MIN_VALUE;
         private Streak(ClientLevel level,long id,Vec3 from,Vec3 to,SpriteSet sprites,boolean autocannon,boolean flak,boolean math,boolean confirmed,Vec3 motion,int phaseFifths,long sampleTick){
             super(level,to.x,to.y,to.z);this.id=id;this.autocannon=autocannon;this.flak=flak;this.math=math;hasPhysics=false;
             measured=confirmed||!autocannon&&!math&&HostileShellClient.measured(level,id);
@@ -362,7 +400,7 @@ public final class ProjectileStreaks {
                     return Math.max(frameTime,lastMathDrawTimeOrStart());
                 return mathFinishStart+Math.max(0,visualTick-finishedAt+partial-lastMathDrawPartial);
             }
-            return dev.sablelightoverhaul.FlightVisualClock.time(mathState,mathHold,partial);
+            return Math.min(visualLimit, dev.sablelightoverhaul.FlightVisualClock.time(mathState,mathHold,partial));
         }
         private double persistence(){
             return autocannon ? 1.0 : ExtraConfig.STREAK_TICKS.get();
@@ -379,6 +417,9 @@ public final class ProjectileStreaks {
             return frameCutoff(previousSubmission(),time,steps.peekFirst().time(),mathHold&&!finished);
         }
         private double lengthBudget(double time,double cutoff){
+            return dev.sablelightoverhaul.TracerSourcePolicy.budget(legacyLengthBudget(time,cutoff),sourceLength);
+        }
+        private double legacyLengthBudget(double time,double cutoff){
             if(frameExposure&&time-cutoff>1+1e-6)return EXPOSURE_LENGTH;
             double limit=autocannon ? AUTO_LENGTH : ExtraConfig.STREAK_LENGTH.get();
             Step latest=steps.peekFirst();
@@ -416,7 +457,7 @@ public final class ProjectileStreaks {
             var first=steps.peekFirst();if(first==null)return super.getRenderBoundingBox(partial);
             AABB box=new AABB(first.from(),first.to());
             for(var s:steps)box=box.minmax(new AABB(s.from(),s.to()));
-            return box.inflate(Math.max(baseWidth(autocannon),autocannon ? 1.0 : ExtraConfig.STREAK_MAX_WIDTH.get())*(flak?4:1));
+            return box.inflate(ExtraConfig.STREAK_MAX_WIDTH.get());
         }
         @Override public void render(VertexConsumer out,Camera camera,float partial){
             if (autocannon && !flak && flywheelLoaded() && FlywheelTracers.drawing(level)) return;
@@ -443,8 +484,15 @@ public final class ProjectileStreaks {
             }
             double remaining=lengthBudget(renderTime,cutoff),width=baseWidth(autocannon);
             double minimumPixels=(autocannon ? ExtraConfig.STREAK_AUTO_MIN_PIXELS : ExtraConfig.STREAK_MIN_PIXELS).get();
-            double maxWidth=autocannon ? 1.0 : ExtraConfig.STREAK_MAX_WIDTH.get();
+            double maxWidth=ExtraConfig.STREAK_MAX_WIDTH.get();
             Vec3 eye=camera.getPosition();
+            Vec3 forward=new Vec3(camera.getLookVector());
+            Vec3 side=new Vec3(new org.joml.Vector3f(1,0,0).rotate(camera.rotation()));
+            Vec3 up=new Vec3(new org.joml.Vector3f(0,1,0).rotate(camera.rotation()));
+            boolean anchored=!finished&&bodyFrame==frameNumber&&bodyCenter!=null&&bodyHeading!=null;
+            Vec3 heading=anchored?bodyHeading:motion;
+            double rear=finished?0:ShellVisualGeometry.rear(bodyType,heading,side,up),trim=rear;
+            Vec3 bodyEnd=anchored?bodyCenter.subtract(heading.normalize().scale(rear)):null;
             for(Step s:steps){
                 double end=s.fraction(renderTime),start=s.fraction(cutoff);
                 if(end<=start||remaining<=1e-6)continue;
@@ -452,13 +500,23 @@ public final class ProjectileStreaks {
                 double length=a.distanceTo(b);if(length<1e-5)continue;
                 if(length>remaining){a=b.add(a.subtract(b).scale(remaining/length));length=remaining;}
                 remaining-=length;
-                double depth=Math.max(a.distanceTo(eye),b.distanceTo(eye));
-                double drawWidth=Math.max(width,Math.min(maxWidth,minimumPixels*depth/Math.max(1,focal)))*(flak?4:1);
+
+                if(trim>0){
+                    double consumed=Math.min(trim,length);trim-=consumed;
+                    b=b.add(a.subtract(b).scale(consumed/length));length-=consumed;
+                    if(length<1e-5)continue;
+                }
+                if(anchored){b=bodyEnd;anchored=false;if(a.distanceToSqr(b)<1e-10)continue;}
                 if(flak){
                     // A single depth key cannot sort a long prism that ends inside the smoke.
                     b=FlakCloudPuffParticle.clipStreakHead(level,a,b,partial);
                     if(a.distanceToSqr(b)<1e-10)continue;
                 }
+                double birth=dev.sablelightoverhaul.TracerBirthClip.start(a,b,sourceOrigin,sourceMinimum);
+                if(birth>=1)continue;
+                if(birth>0)a=a.lerp(b,birth);
+                double depth=Math.min(a.subtract(eye).dot(forward), b.subtract(eye).dot(forward));
+                double drawWidth=modelWidth(bodyType,tracerWidth(width,maxWidth,minimumPixels,focal,depth));
                 sink.draw(a,b,drawWidth*.5);
             }
         }

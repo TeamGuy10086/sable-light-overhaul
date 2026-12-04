@@ -60,6 +60,12 @@ public final class PhalanxBurstClient {
         for (Round sample : samples) emitSegment(sample, time, sink);
     }
 
+    @FunctionalInterface interface BodySink {void draw(long id,Vec3 from,Vec3 to);}
+    static void forEachBody(ClientLevel level,float partial,BodySink sink){
+        if(level==null||level!=owner||level!=Minecraft.getInstance().level)return;
+        double time=ProjectileStreaks.interpolatedTick(ProjectileStreaks.visualTick(),partial);
+        for(Round sample:samples)emitSegment(sample,time,(from,to)->sink.draw(sample.id,from,to));
+    }
     static void emitSegment(Round sample, double time, BiConsumer<Vec3, Vec3> sink) {
         if (time >= sample.firstTick + PhalanxBurstPayload.MAX_TICKS - 1) return;
         double head = sample.distance(time);
@@ -90,6 +96,7 @@ public final class PhalanxBurstClient {
             ProjectileStreaks.acceptMath(level, round.id, round.start.add(round.direction.scale(from)),
                 round.start.add(round.direction.scale(round.distance(tick))), level.getGameTime(), false, true, false,
                 age == 0 ? round.phase : 0, true);
+            ProjectileStreaks.body(round.id,"createbigcannons:ap_autocannon");
         }
     }
 }

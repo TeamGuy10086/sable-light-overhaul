@@ -17,7 +17,7 @@ public abstract class HealthbarNavalPlaceholderMixin {
         index = 0, require = 0, expect = 0)
     private static Consumer<ClientFlightFrame> slo$skipNavalPlaceholder(Consumer<ClientFlightFrame> draw) {
         return frame -> {
-            if (!HostileShellClient.replacesMathPlaceholder(frame.current().profile().type())) draw.accept(frame);
+            if (!HostileShellClient.replacesMathPlaceholder(frame.current().profile().type(),frame.current().carrier())) draw.accept(frame);
         };
     }
 }

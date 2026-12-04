@@ -20,6 +20,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 @Mod(SableLightOverhaul.ID)
 public final class SableLightOverhaul {
     public static final String ID = "sablelightoverhaul";
+    public static Consumer<dev.sablelightoverhaul.lighting.DownwashBlockEntity> downwashTicker = emitter -> {};
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> AUTO_MUZZLE =
         PARTICLES.register("auto_muzzle", () -> new SimpleParticleType(true));
@@ -124,7 +125,11 @@ public final class SableLightOverhaul {
     public static Consumer<InterceptionPayload> interceptionReceiver = payload -> {};
     public static Consumer<InterceptionPayload.Sized> sizedInterceptionReceiver = payload -> {};
 
+    public static Consumer<dev.sablelightoverhaul.lighting.DownwashSettingsPayload> downwashSettingsReceiver=payload->{};
     private static void register(RegisterPayloadHandlersEvent event) {
+        var downwash=event.registrar("1").optional();
+        downwash.playToClient(dev.sablelightoverhaul.lighting.DownwashSettingsPayload.TYPE,dev.sablelightoverhaul.lighting.DownwashSettingsPayload.CODEC,(p,c)->c.enqueueWork(()->downwashSettingsReceiver.accept(p)));
+        downwash.playToServer(dev.sablelightoverhaul.lighting.DownwashSettingsPayload.Apply.TYPE,dev.sablelightoverhaul.lighting.DownwashSettingsPayload.Apply.CODEC,(p,c)->c.enqueueWork(()->{if(c.player() instanceof net.minecraft.server.level.ServerPlayer player)dev.sablelightoverhaul.lighting.DownwashSettingsPayload.apply(player,p.data());}));
         var blastPreview = event.registrar("1").optional();
         blastPreview.playToClient(InterceptionPayload.TYPE, InterceptionPayload.CODEC,
             (payload, context) -> context.enqueueWork(() -> interceptionReceiver.accept(payload)));
@@ -195,6 +200,8 @@ public final class SableLightOverhaul {
         event.registrar("1").optional().playToClient(AutocannonFlightPayload.TYPE,AutocannonFlightPayload.CODEC,
             (payload,context)->context.enqueueWork(()->autocannonFlightReceiver.accept(payload)));
         event.registrar("1").optional().playToClient(AutocannonFlightPayload.Phased.TYPE,AutocannonFlightPayload.Phased.CODEC,
+            (payload,context)->context.enqueueWork(()->autocannonFlightReceiver.accept(payload.data())));
+        event.registrar("1").optional().playToClient(AutocannonFlightPayload.Predicted.TYPE,AutocannonFlightPayload.Predicted.CODEC,
             (payload,context)->context.enqueueWork(()->autocannonFlightReceiver.accept(payload.data())));
         event.registrar("1").optional().playToClient(AutocannonFlightPayload.Sampled.TYPE,AutocannonFlightPayload.Sampled.CODEC,
             (payload,context)->context.enqueueWork(()->autocannonFlightReceiver.accept(payload.data())));

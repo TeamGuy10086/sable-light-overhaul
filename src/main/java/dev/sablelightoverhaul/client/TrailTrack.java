@@ -82,6 +82,14 @@ public final class TrailTrack {
     payload.flakIds().contains(s.id()),phases.getOrDefault(s.id(),0));
   }
  }
+ public static boolean hasPredictedAutocannonFeed(){
+  var connection=Minecraft.getInstance().getConnection();
+  if(connection==null)return false;
+  if(connection.hasChannel(AutocannonFlightPayload.Predicted.TYPE)
+      &&connection.hasChannel(new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(
+          net.minecraft.resources.ResourceLocation.parse("sablehealthbar:flight"))))return true;
+  return false;
+ }
  public static boolean hasConfirmedAutocannonFeed(boolean requiresPhases){
   var connection=Minecraft.getInstance().getConnection();
   if(connection==null)return false;
@@ -92,6 +100,7 @@ public final class TrailTrack {
  public static void receiveConfirmedAutocannon(AutocannonFlightPayload payload){
   var level=Minecraft.getInstance().level;
   if(level==null||!level.dimension().location().equals(payload.dimension()))return;
+  CbcMathShellModels.receive(payload);
   ProjectileStreaks.maintain(level);
   if(!payload.session().equals(confirmedSession)){
    ProjectileStreaks.retireConfirmedAutocannons();
@@ -100,6 +109,7 @@ public final class TrailTrack {
   for(var segment:payload.segments()){
    ProjectileStreaks.acceptPhasedAutocannon(level,new dev.sablelightoverhaul.api.EffectApi.Host(segment.visualId(),
        segment.from(),segment.to(),segment.to().subtract(segment.from()),0,0,true),segment.flak(),segment.phaseFifths());
+   ProjectileStreaks.body(segment.visualId(),segment.flak()?"createbigcannons:flak_autocannon":"createbigcannons:ap_autocannon");
    if(segment.terminal())ProjectileStreaks.finish(segment.visualId());
   }
  }

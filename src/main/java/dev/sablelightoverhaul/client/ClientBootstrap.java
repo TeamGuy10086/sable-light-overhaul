@@ -36,6 +36,9 @@ dev.sablelightoverhaul.ClientHooks.install(
         SableLightOverhaul.navalSoundReceiver = NavalAudio::receive;
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(NavalAudio::tick);
         SableLightOverhaul.groundFieldReceiver = GroundDustFieldClient::receive;
+        SableLightOverhaul.downwashTicker = DownwashClient::tick;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(DownwashClient::lifecycle);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(DownwashClient::sampleFrame);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(GroundDustFieldClient::tick);
         SableLightOverhaul.afterSmokeReceiver = TankAfterSmokeClient::receive;
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(TankAfterSmokeClient::tick);
@@ -50,6 +53,7 @@ dev.sablelightoverhaul.ClientHooks.install(
         SableLightOverhaul.hostileShellReceiver = HostileShellClient::receive;
         SableLightOverhaul.hostileMathReceiver = HostileMathShells::receive;
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(HostileShellClient::render);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(CbcMathShellModels::render);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(HostileShellClient::nativeJoined);
         SableLightOverhaul.phalanxBurstReceiver = PhalanxBurstClient::receive;
         SableLightOverhaul.autocannonTrackReceiver = TrailTrack::receiveAutocannon;
@@ -68,6 +72,7 @@ dev.sablelightoverhaul.ClientHooks.install(
         Shockwave.install();
         // A block hit is dispatched on the client too, and the armour piercing sparks are its listener.
         ApSparks.install();
+        dev.sablelightoverhaul.api.ClientSpotlightApi.registerPoints(LaserTestRenderer::impactLights);
         // The tracer shells the server offers: this side answers with a light and a rope, as two listeners.
         TrailTrack.install();
         if (net.neoforged.fml.ModList.get().isLoaded("wolfmisc")) {
@@ -90,6 +95,7 @@ dev.sablelightoverhaul.ClientHooks.install(
         }
         // The wand's highlight: the server sends which blocks are registered, this draws them.
         SableLightOverhaul.vortexReceiver = VortexHighlight::receive;
+        SableLightOverhaul.downwashSettingsReceiver=p->net.minecraft.client.Minecraft.getInstance().setScreen(new DownwashSettingsScreen(p));
         // The server-config page: the catalogue opens a second window, a refusal closes it with a message.
         SableLightOverhaul.serverConfigReceiver = dev.sablelightoverhaul.client.ui.ConfigKey::receiveServerCatalog;
         SableLightOverhaul.serverConfigDenied = dev.sablelightoverhaul.client.ui.ConfigKey::denyServerConfig;

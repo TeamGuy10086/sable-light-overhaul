@@ -57,6 +57,14 @@ class HealthbarFlightTest {
   r.launch(key(1),old,true,false,"minecraft:overworld");r.launch(key(1),replacement,true,false,"minecraft:overworld");
   assertFalse(r.owns(old));assertTrue(r.owns(replacement));
  }
+ @Test void externalStraightFlakUsesAutocannonCaliberAndKeepsItsOwnFrameFeed(){
+  for(String type:java.util.List.of("createbigcannons:flak_autocannon","createbigcannons:he_shell")){
+   var profile=new ProjectileProfile(type,"cbc:external-straight",1,0,0,false,1);
+   var shot=new FlightSnapshot(new ProjectileId(SESSION,1),"minecraft:overworld",profile,UUID.randomUUID(),null,Vec3.ZERO,new Vec3(12,0,0),10,100,500);
+   assertEquals(type.endsWith(":flak_autocannon"),dev.sablelightoverhaul.compat.HealthbarFlightPhase.isAutocannon(shot));
+   assertFalse(dev.sablelightoverhaul.compat.HealthbarFlightPhase.usesConfirmedFeed(shot));
+  }
+ }
  @Test void actualApiFrameAndStreakClockAgreeDuringHoldAndNormalInterpolation(){
   var p=new ProjectileProfile("cbc:test","cbc-big",1,.01,-.05,false,.1);
   var now=new FlightSnapshot(new ProjectileId(SESSION,1),"minecraft:overworld",p,UUID.randomUUID(),null,new Vec3(100,200,300),new Vec3(5,0,0),10,100,500);

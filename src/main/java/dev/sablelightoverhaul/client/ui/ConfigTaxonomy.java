@@ -27,13 +27,13 @@ public final class ConfigTaxonomy {
     private static final String OTHER = "其它";
 
     private static final java.util.Map<String, List<String>> SECTIONS = java.util.Map.of(
-            "炮口特效", List.of("机炮", "坦克炮", "大炮", "共用"),
+            "炮口特效", List.of("机炮", "坦克炮", "大炮", "空巡滑膛炮", "共用"),
             "弹着特效", List.of("AP 火花与跳弹", "爆炸与冲击波"),
             "弹道特效", List.of("曳光", "炮弹亮线", "导弹烟尾迹", "喂送与调试"),
             "光源", List.of("光照后端", "阴影", "点光源", "射灯", "迪斯科球", "手电筒", "照明弹与信号弹"),
             "大气与云", List.of("云光照", "云外观与雾", "粒子风场"),
             "粒子", List.of("粒子排序", "LOD 遮挡", "地面尘外观", "车体尘幕"),
-            "性能预算", List.of("客户端预算", "服务端发送范围"),
+            "性能预算", List.of("烟雾画质与性能", "客户端预算", "服务端发送范围"),
             "世界与超视距", List.of("超视距实体", "Voxy / LSS", "物理体补画"),
             "方块与装置", List.of("生成器·共用", "生成器·尘", "生成器·烟"),
             "系统", List.of("逐炮档案", "诊断"));
@@ -60,6 +60,11 @@ public final class ConfigTaxonomy {
     }
 
     public static Part of(String key) {
+        if(key.startsWith("particles.muzzle.airPatrolSmoothbore."))return new Part("炮口特效","空巡滑膛炮","独立炮口烟焰");
+        if (key.equals("particles.muzzle.bigCannon.thermalSmoke.resolutionPerformance")
+                || key.equals("particles.muzzle.bigCannon.thermalSmoke.photonResolutionPerformance")) {
+            return new Part("性能预算", "烟雾画质与性能", "烟雾渲染分辨率");
+        }
         if (key.startsWith(HostileSmokeConfig.PREFIX)) {
             var weapon = hostileWeapon(key);
             return new Part(HostileSmokeConfig.CATEGORY, weapon.title(), weapon.thin() ? "机炮薄烟" : "大炮热烟");

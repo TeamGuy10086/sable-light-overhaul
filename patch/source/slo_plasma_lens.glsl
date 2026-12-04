@@ -1,5 +1,5 @@
 // Photon lens response. Work in screen-height units so the aperture stays round.
-vec3 slo_plasma_lens(vec4 source, vec4 beam, vec2 uv, float aspect, float sceneDepth) {
+vec3 slo_plasma_lens(vec4 source, vec4 beam, vec2 uv, float aspect, float sceneDepth, int slot) {
     vec3 a = source.xyz;
     vec3 b = a + beam.xyz * source.w;
     mat4 project = gbufferProjection;
@@ -19,8 +19,8 @@ vec3 slo_plasma_lens(vec4 source, vec4 beam, vec2 uv, float aspect, float sceneD
     float t = clamp(dot(pixel - start, span) * invLen2, 0.0, 1.0);
     vec2 foot = start + t * span;
     float depth = 1.0 / mix(1.0 / ca.w, 1.0 / cb.w, t);
-    // A 0.9-block bright core drives the angular width of both scattering lobes.
-    float core = 0.45 * abs(gbufferProjection[1][1]) / depth;
+    // Submitted outer visual radius; legacy beam.w=4 keeps the previous aperture.
+    float core = 0.45 * (beam.w / 4.0) * abs(gbufferProjection[1][1]) / depth;
     float width = min(5.5 * core, 0.19);
     float r = length(pixel - foot) / max(width, 1e-7);
     if (r >= 1.0 || sceneDepth + 1.0 < depth) return vec3(0.0);
@@ -30,6 +30,7 @@ vec3 slo_plasma_lens(vec4 source, vec4 beam, vec2 uv, float aspect, float sceneD
     float along = length((t - focus) * span) / max(width, 1e-7);
     float shoulder = exp(-18.0 * r * r);
     float veil = exp(-3.5 * r * r) * (1.0 - smoothstep(0.65, 1.0, r));
-    return visible * (1.0 + 0.22 * exp(-along * along)) *
+    vec3 radiance = visible * (1.0 + 0.22 * exp(-along * along)) *
            (vec3(0.52, 0.053, 0.012) * shoulder + vec3(0.24, 0.044, 0.006) * veil);
+    return slo_plasma_tint(radiance, slot);
 }

@@ -89,6 +89,15 @@ public record AutocannonFlightPayload(ResourceLocation dimension, UUID session, 
         @Override public Type<Sampled> type() { return TYPE; }
     }
 
+    /** New peers render all managed autocannons from the negotiated Healthbar flight stream. */
+    public record Predicted(AutocannonFlightPayload data) implements CustomPacketPayload {
+        public static final Type<Predicted> TYPE = new Type<>(
+            ResourceLocation.fromNamespaceAndPath(SableLightOverhaul.ID, "autocannon_predicted_flight"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Predicted> CODEC =
+            codec(true).map(Predicted::new, Predicted::data);
+        @Override public Type<Predicted> type() { return TYPE; }
+    }
+
     private static void vector(RegistryFriendlyByteBuf buf, Vec3 v) {
         buf.writeDouble(v.x); buf.writeDouble(v.y); buf.writeDouble(v.z);
     }

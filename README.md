@@ -6,9 +6,13 @@ Lighting, cannon effects and distant rendering for Create: Big Cannons on Minecr
 
 SLO adds configurable muzzle smoke, dust, tracers, explosions, flares and lights, with dedicated shader adapters and a shader-free lighting backend. Configure effects, devices and budgets through **F9**. Interface labels, item names and descriptions support English and Simplified Chinese.
 
-**Release 0.3.4 · internal build 0.1.717.** Get the mod JAR on CurseForge and the [Windows shader patchers on GitHub](https://github.com/TeamGuy10086/sable-light-overhaul/releases/tag/v0.3.4).
+**Development milestone 0.1.763 · 2026-12-04.** See the [baseline, verification and compatibility notes](documentation/milestones/0.1.763.md). This is a source checkpoint of the deployed build, not a new public release. The latest public release remains **0.3.4 (internal 0.1.717)**; existing download links still refer to that release.
 
-This release adds surface-specific shell impacts, missile debris and grouped Phalanx tracers. A redstone-powered plasma beam test block demonstrates local lighting and impact effects. Nearby CBC cannon fire and shell explosions can also drive client-side visuals when the corresponding SLO network channels are unavailable.
+This milestone consolidates the public plasma-beam lifecycle, independent missile hot-launch and canister exhaust effects, configurable downwash generators and rotor styles, mathematical projectile models with shared render-time tail anchors, smoke-resolution budgets, and the Iris sampler-registration fix. Ordinary CBC shell/autocannon body supplementation defaults off; missiles/rockets and explicitly requested fin-HE/needle bodies follow provider-owned models and LOD policy.
+
+- [Client effects API and ownership](documentation/api/client-effects.md)
+- [Changelog](CHANGELOG.md)
+- Cold-smoke evolution and low-resolution quality work belongs to a separate experimental branch. Its final visual result determines whether it is merged; the main baseline does not change automatically.
 
 ## Features
 
@@ -24,7 +28,7 @@ This release adds surface-specific shell impacts, missile debris and grouped Pha
 
 - **Ground bursts** use a compact fireball that rises, expands and erodes into smoke, a ground-level dust fan and configurable outward dust columns. **Buried bursts** use the detected outlet and a smaller fireball for shallow vents. **Airbursts** use a smaller fireball and fine sparks in all directions. Missile interceptions have their own visual path.
 - The custom impact particle set starts at explosion power 6. MW medium HE uses 6 and CBC standard HE uses 8 for block damage. Vanilla TNT uses its own particles and can still draw the SLO mesh shockwave.
-- In **F9 → CBC HE visuals**, adjust ground fireball growth and rise, dust-column shape, and the optional height scaling by blocks actually destroyed. Smoke quality uses the existing muzzle-smoke slider without shaders or with patched Photon Advanced.
+- In **F9 → CBC HE visuals**, adjust ground fireball growth and rise, dust-column shape, and the optional height scaling by blocks actually destroyed. Smoke resolution is grouped under the top-level performance budget menu, with separate shader-free and ShaderPack controls. Unsupported runtime paths retain full resolution.
 - Photon updates for this build include the cached cold-smoke lighting path and the explosion smoke material. Use the patch that matches the mod build. A thin Photon cloud layer has intermittently shown through smoke and is still awaiting a reproducible scene.
 
 ## Requirements and installation

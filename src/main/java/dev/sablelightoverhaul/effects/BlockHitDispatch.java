@@ -20,12 +20,23 @@ import net.minecraft.world.phys.Vec3;
  * skinning its own sparks by material or by shell type would otherwise have to re-hook CBC itself.
  *
  * <p>{@code direction} is CBC's own spray direction: the reverse of the incoming velocity on a hit, the
- * reflected one on a ricochet. It arrives in the hit body's frame when the block belongs to a physics
- * body; bringing it back to world space is the first thing the listener does, because that transform
- * needs the client level and a body lookup.
+ * reflected one on a ricochet. Position and direction are world-space. CBC transforms its
+ * surface normal before computing the reflected vector. External producers use the same contract.
  */
 public final class BlockHitDispatch {
     private BlockHitDispatch() {}
+
+    /** Authoritative world-space incident velocity and outward surface normal. */
+    public static void blockHitIncoming(Level level, Vec3 pos, Vec3 incoming, Vec3 normal, boolean ricochet,
+                                        BlockState state, EntityType<?> projectileType) {
+        blockHit(level, pos, sprayDirection(incoming, normal, ricochet), ricochet, state, projectileType);
+    }
+
+    public static Vec3 sprayDirection(Vec3 incoming, Vec3 normal, boolean ricochet) {
+        if (!ricochet) return incoming.scale(-1);
+        Vec3 n = normal.normalize();
+        return incoming.subtract(n.scale(2 * incoming.dot(n)));
+    }
 
     public static void blockHit(Level level, Vec3 pos, Vec3 direction, boolean ricochet,
                                 BlockState blockState, EntityType<?> projectileType) {

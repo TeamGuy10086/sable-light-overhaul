@@ -11,10 +11,12 @@ def main():
     parser.add_argument("payloads", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--release", default="0.3.4")
+    parser.add_argument("--family", action="append", choices=("Photon", "Complementary", "Mellow", "Complementary-Reimagined-Euphoria"),
+                        help="Build only the selected family. May be supplied more than once.")
     args = parser.parse_args()
     tools = Path(__file__).resolve().parent
     staging = Path.cwd() / "build/patcher-exes"
-    for family in ("Photon", "Complementary", "Mellow"):
+    for family in args.family or ("Photon", "Complementary", "Mellow"):
         stage = staging / family
         stage.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(args.payloads / (family + ".json.gz"), stage / "payload.json.gz")

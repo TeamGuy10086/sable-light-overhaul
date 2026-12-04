@@ -772,8 +772,11 @@ for ($i = 0; $i -lt 16; $i++) {
     $waveDecl += "uniform vec4 sloWaveA$i;`nuniform vec4 sloWaveB$i;`n"
     if ($i -eq 0) { $waveDecl += "uniform float sloWaveRefract;`nuniform float sloWaveDispersion;`n" }
 }
+for ($i = 0; $i -lt 8; $i++) { $waveDecl += "uniform vec4 sloMuzzleRingA$i, sloMuzzleRingB$i, sloMuzzleRingC$i;`n" }
+$waveDecl += [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'source\slo_muzzle_ring.glsl'), $utf8NoBom) + $nl
 $waveDecl += [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'source\slo_wave_geometry.glsl'), $utf8NoBom) + $nl
 $waveDecl += [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'source\slo_wave_sampling.glsl'), $utf8NoBom) + $nl
+$waveDecl += [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'source\slo_plasma_refraction.glsl'), $utf8NoBom) + $nl
 # Compute each wave once. Bend the background before translucent/fog composition;
 # retain the established foreground-coverage protection for condensation/scattering.
 $wavePrepare = @"
@@ -803,6 +806,27 @@ $wavePrepare += @"
     // At most one background distortion, even with overlapping waves. Brightness
     // already fades in the profile: do not multiply it into the colour a second time.
     slo_wave_offset *= max(0.0, sloWaveRefract);
+    // SLO planar muzzle rings: refraction only, independent of blast-wave brightness.
+    { float hit; vec2 offset=slo_muzzle_ring_profile(slo_wave_ray,slo_wave_scene_t,sloMuzzleRingA0,sloMuzzleRingB0,sloMuzzleRingC0,mat3(gbufferModelView),slo_wave_pixel_angle,hit); slo_wave_offset+=offset; slo_wave_nearest=min(slo_wave_nearest,hit); }
+    { float hit; vec2 offset=slo_muzzle_ring_profile(slo_wave_ray,slo_wave_scene_t,sloMuzzleRingA1,sloMuzzleRingB1,sloMuzzleRingC1,mat3(gbufferModelView),slo_wave_pixel_angle,hit); slo_wave_offset+=offset; slo_wave_nearest=min(slo_wave_nearest,hit); }
+    { float hit; vec2 offset=slo_muzzle_ring_profile(slo_wave_ray,slo_wave_scene_t,sloMuzzleRingA2,sloMuzzleRingB2,sloMuzzleRingC2,mat3(gbufferModelView),slo_wave_pixel_angle,hit); slo_wave_offset+=offset; slo_wave_nearest=min(slo_wave_nearest,hit); }
+    { float hit; vec2 offset=slo_muzzle_ring_profile(slo_wave_ray,slo_wave_scene_t,sloMuzzleRingA3,sloMuzzleRingB3,sloMuzzleRingC3,mat3(gbufferModelView),slo_wave_pixel_angle,hit); slo_wave_offset+=offset; slo_wave_nearest=min(slo_wave_nearest,hit); }
+    { float hit; vec2 offset=slo_muzzle_ring_profile(slo_wave_ray,slo_wave_scene_t,sloMuzzleRingA4,sloMuzzleRingB4,sloMuzzleRingC4,mat3(gbufferModelView),slo_wave_pixel_angle,hit); slo_wave_offset+=offset; slo_wave_nearest=min(slo_wave_nearest,hit); }
+    { float hit; vec2 offset=slo_muzzle_ring_profile(slo_wave_ray,slo_wave_scene_t,sloMuzzleRingA5,sloMuzzleRingB5,sloMuzzleRingC5,mat3(gbufferModelView),slo_wave_pixel_angle,hit); slo_wave_offset+=offset; slo_wave_nearest=min(slo_wave_nearest,hit); }
+    { float hit; vec2 offset=slo_muzzle_ring_profile(slo_wave_ray,slo_wave_scene_t,sloMuzzleRingA6,sloMuzzleRingB6,sloMuzzleRingC6,mat3(gbufferModelView),slo_wave_pixel_angle,hit); slo_wave_offset+=offset; slo_wave_nearest=min(slo_wave_nearest,hit); }
+    { float hit; vec2 offset=slo_muzzle_ring_profile(slo_wave_ray,slo_wave_scene_t,sloMuzzleRingA7,sloMuzzleRingB7,sloMuzzleRingC7,mat3(gbufferModelView),slo_wave_pixel_angle,hit); slo_wave_offset+=offset; slo_wave_nearest=min(slo_wave_nearest,hit); }
+
+    vec2 slo_plasma_offset=vec2(0.0);
+    float slo_plasma_hit;
+    slo_plasma_offset+=slo_plasma_refract(slo_wave_ray,slo_wave_scene_t,sloPlasmaStart0,sloPlasmaAxis0,sloPlasmaFlow0,0,slo_plasma_hit);
+    slo_wave_nearest=min(slo_wave_nearest,slo_plasma_hit);
+    slo_plasma_offset+=slo_plasma_refract(slo_wave_ray,slo_wave_scene_t,sloPlasmaStart1,sloPlasmaAxis1,sloPlasmaFlow1,1,slo_plasma_hit);
+    slo_wave_nearest=min(slo_wave_nearest,slo_plasma_hit);
+    slo_plasma_offset+=slo_plasma_refract(slo_wave_ray,slo_wave_scene_t,sloPlasmaStart2,sloPlasmaAxis2,sloPlasmaFlow2,2,slo_plasma_hit);
+    slo_wave_nearest=min(slo_wave_nearest,slo_plasma_hit);
+    slo_plasma_offset+=slo_plasma_refract(slo_wave_ray,slo_wave_scene_t,sloPlasmaStart3,sloPlasmaAxis3,sloPlasmaFlow3,3,slo_plasma_hit);
+    slo_wave_nearest=min(slo_wave_nearest,slo_plasma_hit);
+    slo_wave_offset+=slo_plasma_offset*min(1.0,8.0/max(length(slo_plasma_offset),0.001));
     slo_wave_offset *= min(1.0, 24.0 / max(length(slo_wave_offset), 0.001));
     if (dot(slo_wave_offset, slo_wave_offset) > 1e-8 && !front_is_hand) {
         fragment_color = slo_wave_refract_scene(refracted_uv, slo_wave_offset * view_pixel_size, slo_wave_nearest);

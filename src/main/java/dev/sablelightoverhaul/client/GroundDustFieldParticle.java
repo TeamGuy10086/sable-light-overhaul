@@ -31,6 +31,7 @@ final class GroundDustFieldParticle extends TextureSheetParticle {
     @Override public void render(VertexConsumer out,Camera camera,float partial){
         if(epoch!=ClientFlashes.visualEpoch()||!ClientFlashes.effectsEnabled())return;
         boolean debug=MuzzleClientConfig.GROUND_FIELD_DEBUG.get();
+        if(!debug && SmokeResolution.capture(this,8))return;
         float alpha=debug?.95f:(float)node.alpha(partial);if(alpha<=0)return;
         float w=(float)(node.width(partial)*.5),h=(float)(node.height(partial)*.5),roll=(float)node.roll(partial);
         // Approximate the projected support of a flattened world-space cloud: broad from above,

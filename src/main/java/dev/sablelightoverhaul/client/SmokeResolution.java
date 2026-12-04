@@ -16,17 +16,19 @@ import static org.lwjgl.opengl.GL33.*;
 /** Batched thermal smoke downsampling for the main target and patched Photon. */
 public final class SmokeResolution {
     private static final List<Particle> queue=new ArrayList<>();
+    private static final Map<Particle,Integer> resolutionLimits=new IdentityHashMap<>();
     private static boolean drawing,failed;
     private static int width,height,lowWidth,lowHeight,fbo,color,depth,reduce,compose,vao;
     private record Target(int width,int height,int framebuffer,int color,int depth) {}
     private static final Target[] targets = new Target[17];
     private static int divisor=1, automaticDivisor=1, previousBias=-1;
     private static int photonCompositeFbo;
+    private static final Map<Integer,int[]> mrtTextures = new HashMap<>();
     private static boolean photonPending, photonReduced, photonFailureLogged;
     public static int override;
 
     static boolean photon() {
-        return ClientFlashes.inPackLighting() && IrisCompat.premultipliedParticles();
+        return ClientFlashes.inPackLighting() && IrisCompat.smokeResolutionPack();
     }
 
     static int configuredBias() {
@@ -38,11 +40,12 @@ public final class SmokeResolution {
 
     public static int screenWidth(int full){return drawing&&divisor>1?lowWidth:full;}
     public static int screenHeight(int full){return drawing&&divisor>1?lowHeight:full;}
-    public static void begin(){queue.clear();}
-    static boolean capture(Particle p){
+    public static void begin(){queue.clear();resolutionLimits.clear();}
+    static boolean capture(Particle p){return capture(p,16);}
+    static boolean capture(Particle p,int maximumDivisor){
         if(drawing||failed||(IrisCompat.shaderPackInUse()&&!photon())||MuzzleParticleLayer.mode()!=MuzzleParticleLayer.Mode.FIXED)return false;
         if(!SmokeBatteryBenchmark.active() && (override == 1 || (override == 0 && configuredBias() == 0)))return false;
-        queue.add(p);return true;
+        queue.add(p);resolutionLimits.put(p,maximumDivisor);return true;
     }
     public static void flush(Camera camera,float partial){
         SmokeBatteryBenchmark.collect(queue,camera);
@@ -73,6 +76,15 @@ public final class SmokeResolution {
                 (Mth.lerp(interpolation,p.slo$previousY(),p.slo$y())-eye.y)*look.y+
                 (Mth.lerp(interpolation,p.slo$previousZ(),p.slo$z())-eye.z)*look.z;
         }).reversed());
+        int[] limits=queue.stream().mapToInt(p->resolutionLimits.getOrDefault(p,16)).toArray();
+        try {
+            for(var batch:SmokeResolutionBatches.split(divisor,limits)) {
+                divisor=batch.divisor();
+                drawBatch(queue.subList(batch.from(),batch.to()),camera,partial,pack,area);
+            }
+        } finally {queue.clear();resolutionLimits.clear();}
+    }
+    private static void drawBatch(List<Particle> batch,Camera camera,float partial,boolean pack,double area){
         var mc=Minecraft.getInstance();var target=mc.getMainRenderTarget();
 
         int oldFbo=glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING),oldRead=glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
@@ -96,7 +108,7 @@ public final class SmokeResolution {
             }
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER,oldFbo);glBindFramebuffer(GL_READ_FRAMEBUFFER,oldRead);
             restoreTextures(bindings,active);
-            SmokeBatteryBenchmark.gpuStart(pack?1:divisor,divisor,queue.size(),area);
+            SmokeBatteryBenchmark.gpuStart(pack?1:divisor,divisor,batch.size(),area);
             RenderSystem.disableCull();RenderSystem.enableDepthTest();
             if(!pack && divisor>1){
                 glBindFramebuffer(GL_FRAMEBUFFER,fbo);RenderSystem.viewport(0,0,lowWidth,lowHeight);
@@ -115,7 +127,7 @@ public final class SmokeResolution {
             var out=MuzzleParticleLayer.TYPE.begin(Tesselator.getInstance(),mc.getTextureManager());
             RenderSystem.depthMask(false);RenderSystem.depthFunc(GL_LEQUAL);
             if(!pack && divisor>1)RenderSystem.blendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
-            for(var p:queue)p.render(out,camera,SmokeBatteryBenchmark.fixture(p)?0:partial);
+            for(var p:batch)p.render(out,camera,SmokeBatteryBenchmark.fixture(p)?0:partial);
             MeshData mesh=out.build();
             photonPending=pack && divisor>1;
             photonReduced=false;
@@ -133,7 +145,7 @@ public final class SmokeResolution {
             }
             SmokeBatteryBenchmark.gpuEnd();
         }finally{
-            photonPending=false;drawing=false;queue.clear();
+            photonPending=false;drawing=false;
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER,oldFbo);glBindFramebuffer(GL_READ_FRAMEBUFFER,oldRead);
             RenderSystem.viewport(vp[0],vp[1],vp[2],vp[3]);restoreTextures(bindings,active);
             RenderSystem.setShader(()->oldShader);glUseProgram(program);glBindVertexArray(oldVao);BufferUploader.invalidate();glClearColor(clear[0],clear[1],clear[2],clear[3]);
@@ -148,6 +160,8 @@ public final class SmokeResolution {
         int program = glGetInteger(GL_CURRENT_PROGRAM);
         if (program == 0) return false;
         int scale = glGetUniformLocation(program, "sloSmokePixelScale");
+        if (scale >= 0 && glGetInteger(GL_DRAW_BUFFER1) != GL_NONE)
+            return drawShaderPackMrt(draw,program,scale);
         int colorBuffer = glGetInteger(GL_DRAW_BUFFER0);
         if (scale < 0 || colorBuffer < GL_COLOR_ATTACHMENT0 || colorBuffer > GL_COLOR_ATTACHMENT31
                 || glGetInteger(GL_DRAW_BUFFER1) != GL_NONE) {
@@ -259,6 +273,92 @@ public final class SmokeResolution {
             ? glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER,attachment,GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME) : 0;
     }
 
+    /** Preserve all particle outputs, including pack smoke coverage, instead of dropping MRT data. */
+    private static boolean drawShaderPackMrt(Runnable draw,int program,int scale) {
+        int count=0;
+        int[] sources=new int[5],sr=new int[5],dr=new int[5],sa=new int[5],da=new int[5];
+        boolean[] blends=new boolean[5];
+        for(int i=0;i<5;i++) {
+            int attachment=glGetInteger(GL_DRAW_BUFFER0+i);
+            if(attachment==GL_NONE)break;
+            if(attachment<GL_COLOR_ATTACHMENT0 || attachment>GL_COLOR_ATTACHMENT31)
+                return photonFallback("unsupported MRT attachment");
+            sources[i]=attachmentTexture(attachment);
+            if(sources[i]==0)return photonFallback("MRT output is not a texture");
+            sr[i]=glGetIntegeri(GL_BLEND_SRC_RGB,i);dr[i]=glGetIntegeri(GL_BLEND_DST_RGB,i);
+            sa[i]=glGetIntegeri(GL_BLEND_SRC_ALPHA,i);da[i]=glGetIntegeri(GL_BLEND_DST_ALPHA,i);
+            blends[i]=glIsEnabledi(GL_BLEND,i);
+            if(blends[i] && ((sr[i]!=GL_ONE && sr[i]!=GL_SRC_ALPHA) || dr[i]!=GL_ONE_MINUS_SRC_ALPHA
+                    || sa[i]!=GL_ONE || da[i]!=GL_ONE_MINUS_SRC_ALPHA
+                    || glGetIntegeri(GL_BLEND_EQUATION_RGB,i)!=GL_FUNC_ADD
+                    || glGetIntegeri(GL_BLEND_EQUATION_ALPHA,i)!=GL_FUNC_ADD))
+                return photonFallback("unsupported MRT blend equation");
+            count++;
+        }
+        if(count<2 || glGetInteger(GL_DRAW_BUFFER0+count)!=GL_NONE)
+            return photonFallback("unsupported MRT output count");
+        int sourceDepth=attachmentTexture(GL_DEPTH_ATTACHMENT);
+        if(sourceDepth==0)return photonFallback("MRT depth is not a texture");
+        int[] vp=new int[4];glGetIntegerv(GL_VIEWPORT,vp);
+        if(vp[0]!=0 || vp[1]!=0 || vp[2]<=0 || vp[3]<=0)return photonFallback("unsupported MRT viewport");
+        int drawFbo=glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING),readFbo=glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
+        int vertexArray=glGetInteger(GL_VERTEX_ARRAY_BINDING),active=glGetInteger(GL_ACTIVE_TEXTURE);
+        int[] textures=new int[4];for(int i=0;i<4;i++){RenderSystem.activeTexture(GL_TEXTURE0+i);textures[i]=glGetInteger(GL_TEXTURE_BINDING_2D);}
+        boolean test=glIsEnabled(GL_DEPTH_TEST),mask=glGetBoolean(GL_DEPTH_WRITEMASK);
+        int func=glGetInteger(GL_DEPTH_FUNC);
+        try {
+            if(!matchesSize(sourceDepth,vp[2],vp[3]))return photonFallback("MRT depth size differs");
+            for(int source:sources)if(source!=0 && !matchesSize(source,vp[2],vp[3]))return photonFallback("MRT color size differs");
+            try{ensure(vp[2],vp[3],divisor);}catch(RuntimeException ex){return photonFallback(ex.toString());}
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER,fbo);
+            int[] low=mrtTextures.get(fbo);
+            if(low==null){low=new int[5];low[0]=color;mrtTextures.put(fbo,low);}
+            for(int i=1;i<count;i++)if(low[i]==0)low[i]=texture(GL_RGBA16F,GL_RGBA,GL_FLOAT);
+            int[] outputs=new int[count];
+            for(int i=0;i<count;i++){outputs[i]=GL_COLOR_ATTACHMENT0+i;glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,outputs[i],GL_TEXTURE_2D,low[i],0);}
+            org.lwjgl.opengl.GL20.glDrawBuffers(outputs);
+            if(glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return photonFallback("MRT low framebuffer incomplete");
+            if(photonCompositeFbo==0)photonCompositeFbo=glGenFramebuffers();
+            glViewport(0,0,lowWidth,lowHeight);glDisablei(GL_BLEND,0);glEnable(GL_DEPTH_TEST);
+            glDepthMask(true);glDepthFunc(GL_ALWAYS);glUseProgram(reduce);glBindVertexArray(vao);bind(0,sourceDepth);
+            glUniform1i(glGetUniformLocation(reduce,"sourceDepth"),0);glUniform1i(glGetUniformLocation(reduce,"factor"),divisor);
+            glDrawBuffer(GL_COLOR_ATTACHMENT0);glDrawArrays(GL_TRIANGLES,0,3);
+            org.lwjgl.opengl.GL20.glDrawBuffers(outputs);
+            for(int i=0;i<count;i++)glClearBufferfv(GL_COLOR,i,new float[]{0,0,0,0});
+            restoreTextures(textures,active);glUseProgram(program);
+            glUniform2f(scale,(float)vp[2]/lowWidth,(float)vp[3]/lowHeight);glBindVertexArray(vertexArray);
+            glDepthMask(false);glDepthFunc(GL_LEQUAL);
+            for(int i=0;i<count;i++){
+                if(blends[i])glEnablei(GL_BLEND,i);else glDisablei(GL_BLEND,i);
+                // Transparent low targets accumulate premultiplied RGB and positive coverage.
+                org.lwjgl.opengl.GL40.glBlendFuncSeparatei(i,sr[i],dr[i],GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
+            }
+            SmokeBatteryBenchmark.gpuDivisor(divisor);SmokeBatteryBenchmark.gpuStamp(1);draw.run();SmokeBatteryBenchmark.gpuStamp(2);
+            glUseProgram(compose);glBindVertexArray(vao);glViewport(0,0,vp[2],vp[3]);glDisable(GL_DEPTH_TEST);
+            glUniform1i(glGetUniformLocation(compose,"skipEmpty"),2);
+            bind(1,depth);bind(2,sourceDepth);bind(3,low[0]);
+            glUniform1i(glGetUniformLocation(compose,"coverageTex"),3);
+            glUniform1i(glGetUniformLocation(compose,"smokeTex"),0);glUniform1i(glGetUniformLocation(compose,"lowDepth"),1);glUniform1i(glGetUniformLocation(compose,"sceneDepth"),2);
+            for(int i=0;i<count;i++){
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER,photonCompositeFbo);
+                glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,sources[i],0);
+                glDrawBuffer(GL_COLOR_ATTACHMENT0);
+                if(blends[i])glEnablei(GL_BLEND,0);else glDisablei(GL_BLEND,0);
+                org.lwjgl.opengl.GL40.glBlendFuncSeparatei(0,GL_ONE,dr[i],GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
+                bind(0,low[i]);glDrawArrays(GL_TRIANGLES,0,3);
+            }
+            photonReduced=true;return true;
+        } finally {
+            glUseProgram(compose);glUniform1i(glGetUniformLocation(compose,"skipEmpty"),0);
+            if(photonCompositeFbo!=0){glBindFramebuffer(GL_DRAW_FRAMEBUFFER,photonCompositeFbo);glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,0,0);}
+            if(fbo!=0){glBindFramebuffer(GL_DRAW_FRAMEBUFFER,fbo);glDrawBuffer(GL_COLOR_ATTACHMENT0);}
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER,drawFbo);glBindFramebuffer(GL_READ_FRAMEBUFFER,readFbo);
+            glViewport(vp[0],vp[1],vp[2],vp[3]);glUseProgram(program);glUniform2f(scale,1,1);glBindVertexArray(vertexArray);
+            restoreTextures(textures,active);glDepthFunc(func);glDepthMask(mask);if(test)glEnable(GL_DEPTH_TEST);else glDisable(GL_DEPTH_TEST);
+            for(int i=0;i<count;i++){org.lwjgl.opengl.GL40.glBlendFuncSeparatei(i,sr[i],dr[i],sa[i],da[i]);if(blends[i])glEnablei(GL_BLEND,i);else glDisablei(GL_BLEND,i);}
+        }
+    }
+
     private static boolean matchesSize(int texture,int w,int h) {
         bind(0,texture);
         return glGetTexLevelParameteri(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH)==w
@@ -268,7 +368,7 @@ public final class SmokeResolution {
     private static boolean photonFallback(String reason) {
         if (!photonFailureLogged) {
             photonFailureLogged=true;
-            com.mojang.logging.LogUtils.getLogger().warn("SLO Photon smoke used full resolution: {}",reason);
+            com.mojang.logging.LogUtils.getLogger().warn("SLO ShaderPack smoke used full resolution: {}",reason);
         }
         return false;
     }
@@ -291,7 +391,7 @@ public final class SmokeResolution {
             } else if (particle instanceof PlumeSmokeParticle puff) {
                 size = puff.getQuadSize(interpolation) * .8;
             } else {
-                var bounds = particle.getBoundingBox();
+                var bounds = particle.getRenderBoundingBox(interpolation);
                 size = Math.max(bounds.getXsize(),Math.max(bounds.getYsize(),bounds.getZsize())) * .5;
             }
             var p = (ParticlePositionAccessor)particle;
@@ -317,6 +417,8 @@ public final class SmokeResolution {
             for (int i=0;i<targets.length;i++) {
                 Target old=targets[i];
                 if (old==null) continue;
+                int[] extra=mrtTextures.remove(old.framebuffer());
+                if(extra!=null)for(int j=1;j<extra.length;j++)RenderSystem.deleteTexture(extra[j]);
                 glDeleteFramebuffers(old.framebuffer());
                 RenderSystem.deleteTexture(old.color());
                 RenderSystem.deleteTexture(old.depth());

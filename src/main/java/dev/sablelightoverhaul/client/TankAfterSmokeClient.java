@@ -39,7 +39,7 @@ public final class TankAfterSmokeClient {
     public static void tick(ClientTickEvent.Post ignored){
         var mc=Minecraft.getInstance();var level=mc.level;checkWorld(level);
         if(level==null||mc.isPaused())return;
-        if(!MuzzleClientConfig.AFTER_SMOKE_ENABLED.get()||!ClientFlashes.effectsEnabled()){
+        if(!ClientFlashes.effectsEnabled()||!MuzzleClientConfig.AFTER_SMOKE_ENABLED.get()){
             for(var e:emitters.values())e.clear();emitters.clear();return;
         }
         for(var it=emitters.values().iterator();it.hasNext();){

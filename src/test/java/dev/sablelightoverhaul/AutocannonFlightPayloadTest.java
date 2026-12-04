@@ -56,4 +56,16 @@ class AutocannonFlightPayloadTest {
             assertTrue(segment.visualId() > Integer.MAX_VALUE);
         } finally { buf.release(); }
     }
+    @Test void predictionCapabilityKeepsItsOwnChannelAndAuthoritativeContactFlags() {
+        assertNotEquals(AutocannonFlightPayload.Sampled.TYPE.id(), AutocannonFlightPayload.Predicted.TYPE.id());
+        var terminal = new AutocannonFlightPayload.Segment(15, Vec3.ZERO, new Vec3(3, 1, 4), true, 3, true);
+        var payload = new AutocannonFlightPayload.Predicted(new AutocannonFlightPayload(
+            ResourceLocation.withDefaultNamespace("overworld"), new UUID(3, 5), List.of(terminal)));
+        var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            AutocannonFlightPayload.Predicted.CODEC.encode(buf, payload);
+            assertEquals(payload, AutocannonFlightPayload.Predicted.CODEC.decode(buf));
+            assertEquals(0, buf.readableBytes());
+        } finally { buf.release(); }
+    }
 }

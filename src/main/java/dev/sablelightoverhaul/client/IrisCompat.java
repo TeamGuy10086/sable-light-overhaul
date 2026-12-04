@@ -47,6 +47,8 @@ public final class IrisCompat {
         return bridge() == PackBridge.PHOTON;
     }
 
+    public static boolean smokeResolutionPack() { return bridge() != PackBridge.NONE; }
+
     /** Read Iris' parsed options, so a renamed archive and a pack reload both work. */
     private static PackBridge bridge() {
         if (!shaderPackInUse() || getCurrentPack == null) return PackBridge.NONE;

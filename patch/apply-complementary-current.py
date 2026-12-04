@@ -196,7 +196,16 @@ float slo_shadow_pixel_footprint = 0.0;
 
 
 def install_particles(shaders, euphoria):
+    edit(shaders, "shaders.properties", lambda text: text +
+         "\n# SLO reduced smoke accumulates positive coverage on transparent intermediate targets.\n"
+         "blend.gbuffers_textured.colortex0=SRC_ALPHA ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA\n")
     def modify(text):
+        text = """#ifdef FRAGMENT_SHADER
+uniform vec2 sloSmokePixelScale;
+// Keep all scene-depth, cloud and dither lookups in full-resolution pixel coordinates.
+#define gl_FragCoord vec4(gl_FragCoord.xy * max(sloSmokePixelScale, vec2(1.0)), gl_FragCoord.zw)
+#endif
+""" + text
         targets = "    /* DRAWBUFFERS:063 */"
         if text.count(targets) != 1:
             raise ValueError("Unexpected Complementary particle render targets.")
@@ -354,12 +363,23 @@ def install_clouds(shaders):
 """))
 
 
-def build(original, output, powershell):
+def build(original, output, powershell, *, reimagined_euphoria=False):
     original, output = original.resolve(), output.resolve()
     if output.exists() or original in output.parents:
         raise ValueError("Choose a new shader pack directory outside the source.")
     euphoria = original.is_dir()
-    if euphoria:
+    if reimagined_euphoria:
+        import hashlib
+        import json
+        import sys
+        sys.path.insert(0, str(PATCH.parent / "tools/patcher"))
+        from engine import load_pack, shader_hashes
+        fingerprint = hashlib.sha256(json.dumps(
+            shader_hashes(load_pack(original)), sort_keys=True, separators=(",", ":")
+        ).encode()).hexdigest()
+        if not euphoria or fingerprint != "0d823a30a9301d5f68978ec2291ef6616ffd909082b3b84f404d390090275969":
+            raise ValueError("Expected the supported Reimagined r5.9.3 + Euphoria Patches 1.10.5 source.")
+    elif euphoria:
         version = original / "shaders/lib/misc/myFile.glsl"
         if (not (original / "Made for Complementary Shaders r5.8.1.txt").is_file()
             or not version.is_file()
@@ -412,6 +432,16 @@ vec3 slo_surface_power(vec3 position, vec3 normal, vec3 flatNormal, float ao, fl
         install_voxy_material(shaders, euphoria)
         install_deferred_surface(shaders)
         install_particles(shaders, euphoria)
+        if reimagined_euphoria:
+            def preserve_procedural_alpha(text):
+                anchor = "    if (color.a < 0.01) discard;"
+                if text.count(anchor) != 1:
+                    raise ValueError("Unexpected Reimagined particle atlas alpha test.")
+                return text.replace(anchor,
+                    "    // Procedural UVs address the smoke plane, not the vanilla particle atlas.\n"
+                    "    // Their alpha is evaluated by slo_particle_color below.\n"
+                    "    if (sloParticleKind <= 2 && color.a < 0.01) discard;", 1)
+            edit(shaders, "program/gbuffers_textured.glsl", preserve_procedural_alpha)
         install_wave_coverage(shaders, euphoria)
         install_wave(shaders)
         install_clouds(shaders)
@@ -425,7 +455,7 @@ const int sloComplementaryBridgeVersion = 1;
 
 """ + text)
         (staging / "SLO-credits.txt").write_text(
-            "SLO adapter for Complementary Unbound by Complementary Development (EminGT)\n"
+            ("SLO adapter for Complementary Reimagined" if reimagined_euphoria else "SLO adapter for Complementary Unbound") + " by Complementary Development (EminGT)\n"
             "https://www.complementary.dev/shaders/\n"
             "Local Sable Light Overhaul compatibility patch.\n" +
             ("Euphoria Patches by SpacEagle17. https://euphoriapatches.com/\n" if euphoria else ""),

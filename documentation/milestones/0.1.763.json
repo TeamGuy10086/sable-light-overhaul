@@ -1,0 +1,17 @@
+{
+  "milestone": "0.1.763",
+  "date": "2026-12-04",
+  "public_release": false,
+  "frozen_jar_sha256": "0E011A3A707B6ED32915D713ABFD6B9521F77DB66DF619B9BAF01A2573C3B4B0",
+  "unit_tests": 867,
+  "experiment_branch": "experiment/cold-smoke-evolution",
+  "automatic_merge": false,
+  "automatic_deployment": false,
+  "consolidated_main_verification": {
+    "same_jar_entry_set": true,
+    "changed_bytecode_methods_or_constants": 0,
+    "rebuilt_jar_sha256": "9CCADCC4AD5236FFF20795C004913D2C7E178917A536F0D4635603A0BF92496C",
+    "note": "ZIP timestamps and semantically identical debug metadata prevent byte-for-byte JAR identity; frozen deployed artifact is unchanged."
+  },
+  "offline_patcher_tests": 9
+}

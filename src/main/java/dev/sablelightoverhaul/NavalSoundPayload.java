@@ -59,6 +59,7 @@ public record NavalSoundPayload(ResourceLocation dimension, Vec3 position, Kind 
 
         public static Profile forShell(HostileShellPayload.Model model) {
             return switch (model) {
+                case DRAKE_HE,DRAKE_AP -> MM76;
                 case HE_76, AP_76 -> MM76;
                 case HE_127, AP_127 -> MM127;
                 case HE_203, AP_203 -> MM203;

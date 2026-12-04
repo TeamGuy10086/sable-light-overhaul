@@ -247,11 +247,28 @@ vec4 slo_gas_tank(vec3 p,vec4 v,vec3 off) {
     return vec4(col,dens);
 }
 
+// AA-only continuous hot launch field. Legacy gun/tank encoded kinds remain unchanged.
+vec4 slo_gas_aa_launch(vec3 p,vec4 v,vec3 off) {
+ float x=p.x,phase=v.x*6.283185307;
+ vec2 flow=slo_gas_flow(p,.25,off+vec3(sin(phase),cos(phase),sin(phase+1.0))*1.4);
+ float wave=sin(x*35.0-phase*4.0+off.x*.05);
+ float width=(.16+.72*smoothstep(0.0,.8,x))*(1.0+.09*wave+.13*(flow.x-.5));
+ float radial=length(p.yz)/max(width,.02);
+ float edge=1.0-smoothstep(.58,1.0,radial+.17*(flow.x-.5));
+ float holes=smoothstep(.58,.78,flow.x)*smoothstep(.58,.90,radial);
+ float ends=smoothstep(0.0,.018,x)*(1.0-smoothstep(.84,1.0,x));
+ float envelope=edge*(1.0-.75*holes)*ends;
+ float core=(1.0-smoothstep(.20,.62,radial))*ends;
+ float heat=clamp(core*.95+envelope*.60+.08*wave,0.0,1.0);
+ float density=envelope*(1.35+.35*flow.y)+core*1.1;
+ return vec4(slo_gas_palette(heat,envelope*(1.0-core)),density);
+}
+
 vec4 slo_gas_sample(vec3 p, vec4 v, float peak) {
     if (p.x < 0.0 || p.x > 1.0 || abs(p.y) > 1.0 || abs(p.z) > 1.0) return vec4(0.0);
     float tau = -log(max(1.0 - clamp(peak, 0.0, 0.995), 0.005));
     vec3 off = slo_gas_seed_offset(clamp(v.w, 0.0, 64.0));
-    vec4 g = (v.z < 0.5) ? slo_gas_gun(p, v, off) : slo_gas_tank(p, v, off);
+    vec4 g = v.z>1.5 ? slo_gas_aa_launch(p,v,off) : (v.z < 0.5) ? slo_gas_gun(p, v, off) : slo_gas_tank(p, v, off);
     float alpha = 1.0 - exp(-tau * max(g.a,0.0)*(v.z<0.5?slo_gas_support(p):1.0)*max(v.y,0.0));
     return vec4(g.rgb, clamp(alpha, 0.0, 1.0));
 }
@@ -279,10 +296,10 @@ vec4 slo_gas_volume(vec3 p,vec4 params,float peak,vec3 view_pos,float scene_dist
         }
     }
     if(hi<=lo)return vec4(0.0);
-    int samples=int(clamp(floor(fract(params.z*2.0)*32.0+0.5),8.0,24.0));
+    int samples=params.z>.91?12:int(clamp(floor(fract(params.z*2.0)*32.0+0.5),8.0,24.0));
     float step_length=(hi-lo)/float(samples),trans=1.0;
     vec3 sum=vec3(0.0);
-    vec4 field_params=vec4(params.x,step_length*0.5,step(0.5,params.z),params.w);
+    vec4 field_params=vec4(params.x,step_length*0.5,params.z>.91?2.0:step(0.5,params.z),params.w);
     for(int i=0;i<24;i++) {
         if(i>=samples || trans<0.01)break;
         vec4 cell=slo_gas_sample(p+ray*(lo+(float(i)+0.5)*step_length),field_params,peak);

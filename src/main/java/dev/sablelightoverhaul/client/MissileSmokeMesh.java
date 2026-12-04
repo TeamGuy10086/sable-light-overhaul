@@ -1,6 +1,9 @@
 package dev.sablelightoverhaul.client;
 
 import java.util.*;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import dev.sablelightoverhaul.*;
@@ -27,16 +30,32 @@ public final class MissileSmokeMesh {
     public static double width=.45,expansion=.6,lifetime=160,alpha=1;
     private static int drawnSegments,drawnQuads;
     private static Demo demo;
-    private static final class Track {final MissileSmokePath path=new MissileSmokePath();int light=LightTexture.pack(0,15),lod=4;final double seed;Track(Object id){seed=(id.hashCode()&65535)*.017;}}
+    private static long generation, nextTrackId;
+    private static final java.util.concurrent.ExecutorService WORKER = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "SLO missile smoke");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private static Future<Map<Long, MissileSmokePreparation.Trail>> preparation;
+    private static long preparingGeneration;
+    private static Map<Long, MissileSmokePreparation.Trail> prepared = Map.of();
+    private static int preparedNodes, liveNodes;
+    private static final class Track {
+        final MissileSmokePath path = new MissileSmokePath();
+        final long id = nextTrackId++;
+        final double seed;
+        int light = LightTexture.pack(0, 15), lod = 4;
+        Track(Object id) { seed = (id.hashCode() & 65535) * .017; }
+    }
     private record Ring(Vec3 center,Vec3 side,Vec3 view,double radius,double alpha,double uv,int strip){}
-    private record Segment(Ring a,Ring b,int light,int lanes,double depth){}
+    private record Segment(Ring a,Ring b,Track track,double depth){}
     private record Demo(Object id,Vec3 start,Vec3 forward,Vec3 side,double startTime,boolean curve){}
     private MissileSmokeMesh(){}
     public static boolean available(ClientLevel level){return level!=null&&level==Minecraft.getInstance().level&&ClientFlashes.effectsEnabled()
         &&MuzzleParticleLayer.ribbonReady();}
     private static void world(ClientLevel level){
         if(world!=level||epoch!=ClientFlashes.visualEpoch()){
-            tracks.clear();demo=null;world=level;epoch=ClientFlashes.visualEpoch();clock=0;wind=Vec3.ZERO;
+            clear();world=level;epoch=ClientFlashes.visualEpoch();clock=0;wind=Vec3.ZERO;
         }
     }
     public static boolean sample(ClientLevel level,Object id,long sequence,Vec3 pos,boolean emitting){
@@ -62,9 +81,13 @@ public final class MissileSmokeMesh {
         }
     }
     public static void stop(ClientLevel level,Object id){if(world==level){Track t=tracks.get(id);if(t!=null)t.path.stop();}}
-    public static void clear(){tracks.clear();demo=null;drawnSegments=drawnQuads=0;}
+    public static void clear(){
+        tracks.clear();demo=null;drawnSegments=drawnQuads=preparedNodes=liveNodes=0;
+        prepared=Map.of();generation++;
+    }
     public static String stats(){return "SLO mesh smoke: tracks="+tracks.size()+" nodes="+tracks.values().stream().mapToInt(t->t.path.nodes.size()).sum()
-        +" segments="+drawnSegments+" quads="+drawnQuads+" depthWrite=false; width="+width+" expansion="+expansion+" lifetime="+(lifetime/20)+"s alpha="+alpha;}
+        +" segments="+drawnSegments+" quads="+drawnQuads+" prepared="+preparedNodes+" live="+liveNodes
+        +" depthWrite=false; width="+width+" expansion="+expansion+" lifetime="+(lifetime/20)+"s alpha="+alpha;}
     public static boolean demo(boolean curve){
         var mc=Minecraft.getInstance();if(!available(mc.level)||mc.player==null)return false;
         world(mc.level);Vec3 forward=mc.player.getLookAngle().normalize();Vec3 side=forward.cross(new Vec3(0,1,0));
@@ -86,70 +109,122 @@ public final class MissileSmokeMesh {
             track.path.expire(clock, entry.getKey() instanceof BurningMissileFragment.Trail ? 64 : lifetime);
             return track.path.nodes.isEmpty();
         });
+        publishPreparation();
+        if (preparation == null && !tracks.isEmpty()) {
+            var snapshots = new ArrayList<MissileSmokePreparation.Input>(tracks.size());
+            for (var entry : tracks.entrySet()) {
+                Track track = entry.getValue();
+                if (track.path.nodes.size() < 2) continue;
+                var wreck = entry.getKey() instanceof BurningMissileFragment.Trail trail ? trail : null;
+                snapshots.add(new MissileSmokePreparation.Input(track.id, List.copyOf(track.path.nodes), style(track, wreck)));
+            }
+            if (!snapshots.isEmpty()) {
+                double tick = clock;
+                preparingGeneration = generation;
+                preparation = WORKER.submit(() -> MissileSmokePreparation.prepare(snapshots, tick));
+            } else prepared = Map.of();
+        } else if (tracks.isEmpty()) prepared = Map.of();
+    }
+
+    private static MissileSmokePreparation.Style style(Track track, BurningMissileFragment.Trail wreck) {
+        return wreck == null ? new MissileSmokePreparation.Style(width, expansion, lifetime, .06, track.seed)
+            : new MissileSmokePreparation.Style(wreck.width, 1.75, 64, 1.65, track.seed);
+    }
+
+    private static void publishPreparation() {
+        if (preparation == null || !preparation.isDone()) return;
+        try {
+            var result = preparation.get();
+            if (generation == preparingGeneration) prepared = result;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException ex) {
+            com.mojang.logging.LogUtils.getLogger().error("SLO missile smoke preparation failed", ex.getCause());
+        } finally {
+            preparation = null;
+        }
     }
     /** Called only in the translucent ParticleEngine pass, before its GL cleanup. No extra fullscreen passes. */
     public static void render(Camera camera,float partial,Frustum frustum){
         var mc=Minecraft.getInstance();world(mc.level);drawnSegments=drawnQuads=0;
         if(!available(mc.level)||tracks.isEmpty())return;
-        double now=clock+partial;Vec3 eye=camera.getPosition();var step=ParticleWind.step();
+        publishPreparation();
+        preparedNodes=liveNodes=0;
+        double now=clock+partial;
+        Vec3 eye=camera.getPosition(), look=new Vec3(camera.getLookVector());
+        Vec3 cameraLeft=new Vec3(camera.getLeftVector());
+        double pixelScale=mc.getWindow().getHeight()/Math.tan(Math.toRadians(mc.options.fov().get()*.5));
+        var step=ParticleWind.step();
         Vec3 drift=wind.add(step.x()*partial,0,step.z()*partial);
         List<Segment> segments=new ArrayList<>();
         for(var entry:tracks.entrySet()){
             Track track=entry.getValue();
-            var wreck = entry.getKey() instanceof BurningMissileFragment.Trail trail ? trail : null;
-            double initialWidth = wreck == null ? width : wreck.width;
-            double growth = wreck == null ? expansion : 1.75;
-            double smokeLife = wreck == null ? lifetime : 64;
-            double lift = wreck == null ? .06 : 1.65;
-            var nodes=new ArrayList<>(track.path.nodes);
+            var wreck=entry.getKey() instanceof BurningMissileFragment.Trail trail ? trail : null;
+            var style=style(track,wreck);
+            var snapshot=prepared.get(track.id);
+            if(snapshot!=null && !snapshot.style().equals(style)) snapshot=null;
+            List<MissileSmokePath.Node> nodes=null;
             if(track.path.emitting()){
-                var endpoint = wreck != null ? wreck.endpoint(partial)
+                var endpoint=wreck!=null ? wreck.endpoint(partial)
                     : dev.sablelightoverhaul.api.ClientMissileTrailApi.frameEndpoint(mc.level,entry.getKey(),partial);
-                if(endpoint!=null&&endpoint.emitting()){
-                    // The fresh nozzle is pinned to the rendered model; old smoke alone receives wind.
-                    var frame=track.path.frameNodes(endpoint.sequence(),endpoint.displayTimeTicks(),
-                            endpoint.nozzle()==null?null:endpoint.nozzle().subtract(drift),now);
-                    nodes=new ArrayList<>(frame.nodes());
+                if(endpoint!=null && endpoint.emitting()){
+                    // Build the live head with the camera frame's nozzle; historical snapshots never move it.
+                    nodes=track.path.frameNodes(endpoint.sequence(),endpoint.displayTimeTicks(),
+                        endpoint.nozzle()==null ? null : endpoint.nozzle().subtract(drift),now).nodes();
                 }
+            }
+            if(nodes==null){
+                var history=track.path.nodes;
+                if(snapshot!=null && snapshot.nodes().size()==history.size()
+                    && snapshot.nodes().getFirst()==history.peekFirst() && snapshot.nodes().getLast()==history.peekLast()){
+                    nodes=snapshot.nodes();
+                } else nodes=List.copyOf(history);
             }
             if(nodes.size()<2)continue;
             double pixels=0;
-            for(var n:nodes) {
-                double radius=MissileSmokePath.radius(Math.max(0,now-n.born()),initialWidth,growth);
-                double distance=Math.max(1,eye.distanceTo(n.position().add(drift)));
-                pixels=Math.max(pixels,radius*mc.getWindow().getHeight()/(distance*Math.tan(Math.toRadians(mc.options.fov().get()*.5))));
-            }
-            // Decide once per trail per frame, with hysteresis; do not oscillate as segments are traversed.
-            if(track.lod==4&&pixels<14)track.lod=2;else if(track.lod==2&&pixels>20)track.lod=4;
-            else if(track.lod==2&&pixels<3)track.lod=1;else if(track.lod==1&&pixels>5)track.lod=2;
-            Ring previous=null;Vec3 previousSide=null;
+            Ring previous=null;
+            Vec3 previousSide=null;
             for(int i=0;i<nodes.size();i++){
-                var node=nodes.get(i);double age=Math.max(0,now-node.born());
-                double radius=MissileSmokePath.radius(age,initialWidth,growth);
-                double phase=node.station()*.63+track.seed;
-                radius*=1+.12*Math.sin(phase)+.07*Math.sin(phase*2.71);
-                Vec3 center=node.position().add(drift).add(Math.sin(phase)*.10*age/20,lift*age/20,Math.cos(phase*.79)*.10*age/20);
-                Vec3 before=i>0&&nodes.get(i-1).strip()==node.strip()?nodes.get(i-1).position():node.position();
-                Vec3 after=i+1<nodes.size()&&nodes.get(i+1).strip()==node.strip()?nodes.get(i+1).position():node.position();
-                Vec3 tangent=after.subtract(before).normalize(),view=eye.subtract(center).normalize();
+                var node=nodes.get(i);
+                var before=i==0 ? node : nodes.get(i-1);
+                var after=i+1==nodes.size() ? node : nodes.get(i+1);
+                var shape=snapshot==null ? null : snapshot.geometry().get(node);
+                double age=Math.max(0,now-node.born());
+                if(shape==null){
+                    shape=MissileSmokePreparation.prepareNode(node,before,after,style,now);
+                    liveNodes++;
+                } else preparedNodes++;
+                boolean interpolate=age>=1 && shape.covers(now);
+                double radius=interpolate ? shape.radiusAt(now) : MissileSmokePath.radius(age,style.width(),style.expansion());
+                double opacity=interpolate ? shape.opacityAt(now) : MissileSmokePath.opacity(age,style.lifetime());
+                Vec3 windPosition=node.position().add(drift);
+                pixels=Math.max(pixels,radius*pixelScale/Math.max(1,eye.distanceTo(windPosition)));
+                radius*=shape.widthVariation();
+                Vec3 center=windPosition.add(shape.driftPerTick().scale(age));
+                Vec3 tangent=shape.before()==before && shape.after()==after ? shape.tangent()
+                    : MissileSmokePreparation.tangent(node,before,after);
+                Vec3 view=eye.subtract(center).normalize();
                 Vec3 side=tangent.cross(view);
-                if(side.lengthSqr()<1e-8)side=previousSide==null?new Vec3(camera.getLeftVector()):previousSide;else side=side.normalize();
-                if(previousSide!=null&&side.dot(previousSide)<0)side=side.scale(-1);previousSide=side;
-                double opacity=MissileSmokePath.opacity(age,smokeLife)*alpha;
+                if(side.lengthSqr()<1e-8)side=previousSide==null ? cameraLeft : previousSide;else side=side.normalize();
+                if(previousSide!=null && side.dot(previousSide)<0)side=side.scale(-1);
+                previousSide=side;
+                opacity*=alpha;
                 if(wreck!=null)opacity=Math.min(.96,opacity*1.70);
-                // Fade exposed ends rather than leaving square caps on stopping/budget eviction.
-                if(i==0||i==nodes.size()-1||(i>0&&nodes.get(i-1).strip()!=node.strip())||(i+1<nodes.size()&&nodes.get(i+1).strip()!=node.strip()))
-                    opacity *= wreck == null ? 0 : .32;
-                Ring ring=new Ring(center,side,view,radius,opacity,node.station()*.17+track.seed,node.strip());
-                if(previous!=null&&previous.strip()==ring.strip()&&previous.center().distanceToSqr(center)>1e-8){
+                // Only the current visible strip defines its ends, including the freshly clipped head.
+                if(before==node || after==node || before.strip()!=node.strip() || after.strip()!=node.strip())
+                    opacity*=wreck==null ? 0 : .32;
+                Ring ring=new Ring(center,side,view,radius,opacity,shape.uv(),node.strip());
+                if(previous!=null && previous.strip()==ring.strip() && (previous.alpha()+opacity)>.005
+                    && previous.center().distanceToSqr(center)>1e-8){
                     AABB box=new AABB(previous.center(),center).inflate(Math.max(previous.radius(),radius));
-                    if((frustum==null||frustum.isVisible(box))&&(previous.alpha()+opacity)>.005){
-                        double depth=center.subtract(eye).dot(new Vec3(camera.getLookVector()));
-                        segments.add(new Segment(previous,ring,track.light,track.lod,depth));
-                    }
+                    if(frustum==null || frustum.isVisible(box))
+                        segments.add(new Segment(previous,ring,track,center.subtract(eye).dot(look)));
                 }
                 previous=ring;
             }
+            // Resolve the same per-trail LOD in the geometry pass, then reuse it for all of that trail's segments.
+            if(track.lod==4&&pixels<14)track.lod=2;else if(track.lod==2&&pixels>20)track.lod=4;
+            else if(track.lod==2&&pixels<3)track.lod=1;else if(track.lod==1&&pixels>5)track.lod=2;
         }
         if(segments.isEmpty())return;
         segments.sort(Comparator.comparingDouble(Segment::depth).reversed());
@@ -160,10 +235,11 @@ public final class MissileSmokeMesh {
         RenderSystem.disableCull();
         try {
         for(Segment segment:segments){
-            for(int j=0;j<segment.lanes();j++){
-                double lo=-1+2.0*j/segment.lanes(),hi=-1+2.0*(j+1)/segment.lanes();
-                vertex(out,segment.a(),lo,eye,segment.light());vertex(out,segment.b(),lo,eye,segment.light());
-                vertex(out,segment.b(),hi,eye,segment.light());vertex(out,segment.a(),hi,eye,segment.light());drawnQuads++;
+            int lanes=segment.track().lod,light=segment.track().light;
+            for(int j=0;j<lanes;j++){
+                double lo=-1+2.0*j/lanes,hi=-1+2.0*(j+1)/lanes;
+                vertex(out,segment.a(),lo,eye,light);vertex(out,segment.b(),lo,eye,light);
+                vertex(out,segment.b(),hi,eye,light);vertex(out,segment.a(),hi,eye,light);drawnQuads++;
             }
             drawnSegments++;
         }

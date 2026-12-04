@@ -28,4 +28,16 @@ class PlasmaImpactTest {
         assertTrue(moved.normal().distanceTo(new Vec3(-1, 0, 0)) < 1e-5);
         assertTrue(moved.tangent().distanceTo(up) < 1e-5);
     }
+
+
+    @Test void heatMeshJoinsOnlyCoplanarSamples(){
+        var a=new PlasmaImpact.HeatPatch(Vec3.ZERO,up,1);
+        var b=new PlasmaImpact.HeatPatch(new Vec3(.25,0,.25),up,.8);
+        var ledge=new PlasmaImpact.HeatPatch(new Vec3(.25,.5,0),up,.8);
+        var corner=new PlasmaImpact.HeatPatch(new Vec3(.25,0,0),new Vec3(1,0,0),.8);
+        assertTrue(PlasmaImpact.connected(a,b));
+        assertFalse(PlasmaImpact.connected(a,ledge));
+        assertFalse(PlasmaImpact.connected(a,corner));
+        assertFalse(PlasmaImpact.connected(a,null));
+    }
 }

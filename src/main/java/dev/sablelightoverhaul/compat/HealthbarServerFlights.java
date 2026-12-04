@@ -22,6 +22,7 @@ import dev.sablelightoverhaul.HostileShellPayload;
 import dev.sablelightoverhaul.lighting.LightingCommon;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -36,12 +37,43 @@ public final class HealthbarServerFlights {
   NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,feed::flush);
   var naval = new NavalFeed();
   FlightApi.listen(ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","naval_confirmed_flight"),naval);
+  try { Class.forName("dev.sablehealthbar.api.missile.ControlledFlightApi");
+   NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent event)->DrakeControlledFeed.install(naval));
+  }
+  catch(ReflectiveOperationException|LinkageError olderHost) { /* Ordinary cannon feed remains available. */ }
   NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,naval::flush);
   FlightApi.listen(ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","naval_impact_audio"),new NavalContacts());
  }
 
+ private static final class DrakeControlledFeed implements dev.sablehealthbar.api.missile.ControlledFlightApi.Listener {
+  private final NavalFeed naval;
+  private DrakeControlledFeed(NavalFeed naval){this.naval=naval;}
+  private static boolean installed;
+  static void install(NavalFeed naval){
+   if(installed)return;
+   try{
+    dev.sablehealthbar.api.missile.ControlledFlightApi.listen(ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","drake_kinetic_flight"),new DrakeControlledFeed(naval));
+    installed=true;
+   }catch(IllegalStateException unavailable){com.mojang.logging.LogUtils.getLogger().warn("SLO controlled-flight host unavailable at server start; retaining native/client model fallback",unavailable);}
+  }
+  private void row(ServerLevel level,dev.sablehealthbar.api.missile.ControlledFlightApi.Snapshot before,dev.sablehealthbar.api.missile.ControlledFlightApi.Snapshot shot,boolean terminal){
+   var model=HostileShellPayload.Model.forType(shot.type().toString());if(model!=HostileShellPayload.Model.DRAKE_AP)return;
+   var id=HostileShellPayload.controlledId(shot.id().serverSession(),shot.id().number());
+   naval.controlled(level,id,model,before.position(),shot.position(),terminal);
+  }
+  @Override public void launched(ServerLevel level,dev.sablehealthbar.api.missile.ControlledFlightApi.Snapshot shot){row(level,shot,shot,false);}
+  @Override public void advanced(ServerLevel level,dev.sablehealthbar.api.missile.ControlledFlightApi.Snapshot before,dev.sablehealthbar.api.missile.ControlledFlightApi.Snapshot shot){row(level,before,shot,false);}
+  @Override public void ended(ServerLevel level,dev.sablehealthbar.api.missile.ControlledFlightApi.Snapshot shot,dev.sablehealthbar.api.missile.ControlledFlightApi.EndReason reason){row(level,shot,shot,true);}
+ }
+
  private static final class NavalFeed implements ServerFlightListener {
   private final WeakHashMap<ServerLevel, LinkedHashMap<UUID, HostileShellPayload.Shell>> levels = new WeakHashMap<>();
+
+  private void controlled(ServerLevel level,java.util.UUID id,HostileShellPayload.Model model,Vec3 from,Vec3 to,boolean terminal) {
+   if(model!=HostileShellPayload.Model.DRAKE_AP||!HostileShellPayload.validStep(from,to))return;
+   var rows=levels.computeIfAbsent(level,ignored->new LinkedHashMap<>());var previous=rows.get(id);
+   rows.put(id,terminal&&previous!=null?previous.terminalAt(to):new HostileShellPayload.Shell(0,id,model,from,to,terminal,true));
+  }
 
   @Override public void launched(ServerLevel level, FlightSnapshot start) {
    var model = HostileShellPayload.Model.forType(start.profile().type());
@@ -119,7 +151,7 @@ public final class HealthbarServerFlights {
  }
 
  private static final class ConfirmedFeed implements ServerFlightListener {
-  private record Pending(AutocannonFlightPayload.Segment segment,boolean requiresPhases,boolean grouped){}
+  private record Pending(AutocannonFlightPayload.Segment segment,boolean requiresPhases,boolean grouped,boolean predictedOrdinary){}
   private final HashMap<ServerLevel,ArrayList<Pending>> pending=new HashMap<>();
   private final HashMap<ServerLevel,HashMap<Long,Integer>> latest=new HashMap<>();
   private final HashMap<ServerLevel,Boolean> legacyDirectViewers=new HashMap<>();
@@ -128,13 +160,18 @@ public final class HealthbarServerFlights {
   private static final net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<?> HEALTHBAR_FLIGHT =
       new net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<>(ResourceLocation.parse("sablehealthbar:flight"));
 
+  private static boolean predictsAllFlights(net.minecraft.server.level.ServerPlayer player){
+   return player.connection.hasChannel(AutocannonFlightPayload.Predicted.TYPE)
+       &&player.connection.hasChannel(HEALTHBAR_FLIGHT);
+  }
+
   private static boolean samplesDirectFlight(net.minecraft.server.level.ServerPlayer player){
    return player.connection.hasChannel(AutocannonFlightPayload.Sampled.TYPE)
        &&player.connection.hasChannel(HEALTHBAR_FLIGHT);
   }
 
   @Override public void advanced(ServerLevel level,FlightSnapshot previous,FlightSnapshot current){
-   if(!HealthbarFlightPhase.isAutocannon(current)||!LightingCommon.TRAIL_FEED_ENABLED.get()
+   if(!HealthbarFlightPhase.usesConfirmedFeed(current)||!LightingCommon.TRAIL_FEED_ENABLED.get()
        ||level.players().isEmpty()||previous.position().equals(current.position())
        ||!FlightApi.tracer(level,current.id()).orElse(false))return;
    boolean direct=HealthbarFlightPhase.isDirectAutocannon(current);
@@ -146,7 +183,7 @@ public final class HealthbarServerFlights {
    var segment=new AutocannonFlightPayload.Segment(
        current.id().number(),previous.position(),current.position(),current.profile().type().equals("createbigcannons:flak_autocannon"),
        HealthbarFlightPhase.firstSegment(current));
-   segments.add(new Pending(segment,direct,direct && HealthbarFlightPhase.isGrouped(level,current)));
+   segments.add(new Pending(segment,direct,direct && HealthbarFlightPhase.isGrouped(level,current),current.profile().family().equals("cbc-autocannon")));
   }
 
   @Override public void ended(ServerLevel level,FlightSnapshot end,String reason){
@@ -158,7 +195,7 @@ public final class HealthbarServerFlights {
    var previous=segments.get(i);
    var last=previous.segment();
    segments.set(i,new Pending(new AutocannonFlightPayload.Segment(last.number(),last.from(),last.to(),
-       last.flak(),last.phaseFifths(),true),previous.requiresPhases(),previous.grouped()));
+       last.flak(),last.phaseFifths(),true),previous.requiresPhases(),previous.grouped(),previous.predictedOrdinary()));
   }
 
   private void flush(ServerTickEvent.Post event){
@@ -173,7 +210,7 @@ public final class HealthbarServerFlights {
       boolean phased=player.connection.hasChannel(AutocannonFlightPayload.Phased.TYPE);
       if(!sampled&&!phased&&!player.connection.hasChannel(AutocannonFlightPayload.TYPE))continue;
       boolean burst=player.connection.hasChannel(dev.sablelightoverhaul.PhalanxBurstPayload.TYPE);
-      var nearby=entry.getValue().stream().filter(item->!burst || !item.grouped()).filter(item->!item.requiresPhases() || phased&&!sampled).map(Pending::segment)
+      var nearby=entry.getValue().stream().filter(item->!predictsAllFlights(player)||!item.predictedOrdinary()).filter(item->!burst || !item.grouped()).filter(item->!item.requiresPhases() || phased&&!sampled).map(Pending::segment)
           .filter(segment->player.distanceToSqr(segment.to())<=rangeSquared)
           .sorted(Comparator.comparingDouble(segment->player.distanceToSqr(segment.to())))
           .limit(AutocannonFlightPayload.LIMIT).toList();

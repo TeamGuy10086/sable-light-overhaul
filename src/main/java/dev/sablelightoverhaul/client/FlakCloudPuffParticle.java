@@ -65,6 +65,7 @@ public final class FlakCloudPuffParticle extends WindborneParticle {
   return visible<1?tail.add(travel.scale(visible)):head;
  }
  @Override public void render(VertexConsumer out,Camera camera,float partial){
+  if(SmokeResolution.capture(this))return;
   float time=age+partial;
   float coldTime=Math.max(0,time-HOT_TICKS);
   float t=Math.clamp(coldTime/(lifetime-HOT_TICKS),0,1);

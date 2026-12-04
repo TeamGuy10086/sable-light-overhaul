@@ -320,7 +320,8 @@ public final class BlastDebugItem extends Item {
             else queue.accept(-1);
             return;
         }
-        Vec3 direction = kind == BlastPreviewPayload.Kind.GROUND ? surfaceOpening(level, center, UP) : Vec3.ZERO;
+        Vec3 direction = kind == BlastPreviewPayload.Kind.GROUND ? surfaceOpening(level, center, UP)
+            : kind == BlastPreviewPayload.Kind.HULL && impact.direction() != null ? impact.direction() : Vec3.ZERO;
         if (kind == BlastPreviewPayload.Kind.GROUND && explosion instanceof BlastDamageTracking tracking) {
             tracking.slo$afterBlockDestruction(destroyed -> BlastPreviewPayload.Impact.broadcast(level, kind,
                 center, center, direction, power, BlastPreviewPayload.withDustHeight(0, power, destroyed)));

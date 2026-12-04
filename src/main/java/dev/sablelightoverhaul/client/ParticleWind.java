@@ -31,7 +31,7 @@ public final class ParticleWind {
     static void tick(ClientTickEvent.Pre event) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
-        step = level == null || mc.isPaused() ? CALM
+        step = level == null || !MuzzleClientConfig.SPEC.isLoaded() || mc.isPaused() ? CALM
             : sample(mode.get(), direction.get(), speed.get(), period.get(), level.getGameTime());
     }
 

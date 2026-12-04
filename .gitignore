@@ -48,3 +48,12 @@ __pycache__/
 /patch/make-distribute.ps1
 /patch/migrate-dust-defaults.ps1
 /patch/migrate-flashlight-units.ps1
+
+# Curated public milestone documents
+!/CHANGELOG.md
+!/BASELINE.md
+
+# Local integration records and opt-in game fixtures are not release sources
+/bench/
+/deployment-staging/
+/src/*Test/

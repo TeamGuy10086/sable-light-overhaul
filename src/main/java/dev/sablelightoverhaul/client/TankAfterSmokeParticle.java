@@ -29,12 +29,12 @@ final class TankAfterSmokeParticle extends TextureSheetParticle {
     @Override public void render(VertexConsumer out,Camera camera,float partial){
         float alpha=(float)node.alpha(partial);
         if(alpha<=0)return;
+        if(SmokeResolution.capture(this))return;
         float radius=(float)(node.diameter(partial)*.5),aspect=(float)Math.sqrt(node.aspect(partial));
         float roll=(float)node.roll(partial);
         int light=super.getLightColor(partial);
         if(MuzzleParticleLayer.proceduralSmoke()){
             if(MuzzleClientConfig.TANK_SMOKE_CACHED.get() && MuzzleParticleLayer.mode()!=MuzzleParticleLayer.Mode.SINGLE){
-                if(SmokeResolution.capture(this))return;
                 MuzzleSmokeMesh.drawCachedPuff(out,camera,x,y,z,xo,yo,zo,partial,
                     radius*aspect,radius/aspect,roll,node.materialSeed,.64f,.63f,.61f,alpha,GasVertexData.smokeLight(light));
             }else MuzzleSmokeMesh.drawPuffShaped(out,camera,x,y,z,xo,yo,zo,partial,

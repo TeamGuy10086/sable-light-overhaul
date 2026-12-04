@@ -200,6 +200,10 @@ vec3 slo_shadow_lost = vec3(0.0);
 
 
 def install_particles(shaders):
+    path = shaders / "shaders.properties"
+    write(path, read(path) + "\n# SLO smoke offscreen accumulation uses positive coverage.\n" + "\n".join(
+        f"blend.{name}.colortex0=SRC_ALPHA ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA"
+        for name in ("gbuffers_basic", "gbuffers_textured", "gbuffers_textured_lit", "gbuffers_particles", "gbuffers_particles_translucent")) + "\n")
     program = shaders / "program"
     path = program / "gbuffers_basic.vsh"
     text = before(read(path), "flat out vec4 glcolor_flat;", """#ifdef GBUFFERS_TEXTURED
@@ -279,6 +283,12 @@ layout(location = 1) out vec4 sloCoverage;""")
             for name in ("gbuffers_particles", "gbuffers_particles_translucent"):
                 text = before(read(src), '#include "/program/', "#define SLO_MELLOW_PARTICLE_PASS\n")
                 write(src.with_name(f"{name}.{ext}"), text)
+    for name in ("gbuffers_basic.fsh", "gbuffers_textured_lit.fsh"):
+        path = program / name
+        write(path, """uniform vec2 sloSmokePixelScale;
+// Scene-depth/cloud sampling must keep full-resolution coordinates in the reduced viewport.
+#define gl_FragCoord vec4(gl_FragCoord.xy * max(sloSmokePixelScale, vec2(1.0)), gl_FragCoord.zw)
+""" + read(path))
 
 
 def install_clouds(text):

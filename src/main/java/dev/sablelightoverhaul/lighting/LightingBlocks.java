@@ -14,6 +14,11 @@ public final class LightingBlocks {
  public static final DeferredRegister<Block> BLOCKS=DeferredRegister.create(Registries.BLOCK,SableLightOverhaul.ID);
  public static final DeferredRegister<Item> ITEMS=DeferredRegister.create(Registries.ITEM,SableLightOverhaul.ID);
  public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES=DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,SableLightOverhaul.ID);
+ public static final DeferredHolder<Block,DownwashBlock> DOWNWASH=BLOCKS.register("downwash_generator",DownwashBlock::new);
+ public static final DeferredHolder<Item,Item> DOWNWASH_ITEM=ITEMS.register("downwash_generator",
+  () -> new BlockItem(DOWNWASH.get(),lore(new Item.Properties(),"sablelightoverhaul.downwash.lore")));
+ public static final DeferredHolder<BlockEntityType<?>,BlockEntityType<DownwashBlockEntity>> DOWNWASH_ENTITY=
+  BLOCK_ENTITIES.register("downwash_generator",() -> BlockEntityType.Builder.of(DownwashBlockEntity::new,DOWNWASH.get()).build(null));
  public static final DeferredHolder<Block,LaserTestBlock> LASER_TEST=BLOCKS.register("laser_test",LaserTestBlock::new);
  public static final DeferredHolder<Item,Item> LASER_TEST_ITEM=ITEMS.register("laser_test",
   () -> new BlockItem(LASER_TEST.get(),lore(new Item.Properties(),"sablelightoverhaul.laser_test.lore")));
@@ -88,6 +93,6 @@ public final class LightingBlocks {
  private static void tab(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent e){
   // Every item the mod adds is here, markers included: the dust marker used to be registered and
   // unobtainable, which is a strange thing for a block with a page and a model to be.
-  if(e.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS){e.accept(SPOTLIGHT_ITEM.get());e.accept(TOOL.get());e.accept(DUST_GENERATOR_ITEM.get());e.accept(SMOKE_GENERATOR_ITEM.get());e.accept(VORTEX_GENERATOR_ITEM.get());e.accept(VORTEX_WAND.get());e.accept(DUST_MARKER_ITEM.get());e.accept(LIGHT_SOURCE_ITEM.get());e.accept(DISCO_BALL_ITEM.get());e.accept(FLASHLIGHT.get());e.accept(PROFILE_WRENCH.get());e.accept(BLAST_DEBUG.get());e.accept(LASER_TEST_ITEM.get());}
+  if(e.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS){e.accept(SPOTLIGHT_ITEM.get());e.accept(TOOL.get());e.accept(DUST_GENERATOR_ITEM.get());e.accept(SMOKE_GENERATOR_ITEM.get());e.accept(VORTEX_GENERATOR_ITEM.get());e.accept(VORTEX_WAND.get());e.accept(DUST_MARKER_ITEM.get());e.accept(LIGHT_SOURCE_ITEM.get());e.accept(DISCO_BALL_ITEM.get());e.accept(FLASHLIGHT.get());e.accept(PROFILE_WRENCH.get());e.accept(BLAST_DEBUG.get());e.accept(LASER_TEST_ITEM.get());e.accept(DOWNWASH_ITEM.get());}
  }
 }

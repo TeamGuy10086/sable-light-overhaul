@@ -110,6 +110,7 @@ public final class ImpactExplosionSmoke extends Particle {
             case DECREASED -> .65;
             case MINIMAL -> .35;
         };
+        density *= particleCountFactor(power);
 
         double dustChance = ImpactExplosionConfig.groundDustColumnChance.get();
         boolean raisedDust = dustChance >= 1 || (dustChance > 0 && random.nextDouble() < dustChance);
@@ -129,7 +130,7 @@ public final class ImpactExplosionSmoke extends Particle {
             double clusterWidth = fireSize * (1.26 - .18 * shape) * (lateral ? 1.18 : 1)
                 * ImpactExplosionConfig.groundFireballWidth.get();
             float fireExpansion = ImpactExplosionConfig.groundFireballExpansion.get().floatValue();
-            int stemCount = 2 + random.nextInt(2);
+            int stemCount = scaledCount(2 + random.nextInt(2),particleCountFactor(power));
             for (int i = 0; i < count; i++) {
                 double angle = turn + TAU * (i + .35 * random.nextDouble()) / count;
                 Vec3 outward = new Vec3(Math.cos(angle), 0, Math.sin(angle));
@@ -152,7 +153,7 @@ public final class ImpactExplosionSmoke extends Particle {
                     // Only the central lobe releases the stem, sampling the real path as it rises.
                     lobe.stemPuffs = stemCount;
                     lobe.nextStemTick = Math.max(1, (int)Math.round(lobe.clusterRiseTicks * .08));
-                    lobe.stemInterval = Math.max(1, (int)Math.round(lobe.clusterRiseTicks * .44 / (stemCount - 1)));
+                    lobe.stemInterval = Math.max(1, (int)Math.round(lobe.clusterRiseTicks * .44 / Math.max(1,stemCount - 1)));
                 }
                 mc.particleEngine.add(lobe);
             }
@@ -212,7 +213,13 @@ public final class ImpactExplosionSmoke extends Particle {
         return true;
     }
 
-    static void receivePreview(BlastPreviewPayload payload) {
+    static void receivePreview(BlastPreviewPayload payload) {receivePreview(payload,true,true);}
+
+    static void explicitAirburst(ClientLevel level,Vec3 origin,float power,boolean geometry,boolean sparks){
+        receivePreview(new BlastPreviewPayload(level.dimension().location(),BlastPreviewPayload.Kind.AIR,origin,Vec3.ZERO,power,0),geometry,sparks);
+    }
+
+    private static void receivePreview(BlastPreviewPayload payload,boolean geometryFragments,boolean sparkStreaks) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
         if (level == null || !level.dimension().location().equals(payload.dimension())
@@ -231,12 +238,13 @@ public final class ImpactExplosionSmoke extends Particle {
             case DECREASED -> .65;
             case MINIMAL -> .35;
         };
+        density *= particleCountFactor(power);
         double baseScale = Math.sqrt(Math.clamp(power, .25, 48) / 3.0);
         double dimensionFactor = BlastVisualScale.dimensions(power);
         double scale = baseScale * dimensionFactor;
         double fireScale = baseScale * BlastVisualScale.fireball(power);
         if (payload.kind() == BlastPreviewPayload.Kind.BURIED) {
-            spawnBuried(level, origin, payload.direction(), scale, fireScale, dimensionFactor, density,
+            spawnBuried(level, origin, payload.direction(), scale, fireScale, dimensionFactor, density,particleCountFactor(power),
                 payload.dustColor(), payload.shallowVent(), dustHeight);
             return;
         }
@@ -265,13 +273,31 @@ public final class ImpactExplosionSmoke extends Particle {
             mc.particleEngine.add(lobe);
         }
 
-        if (interception) {
-            var detail = InterceptionStyle.Detail.at(mc.gameRenderer.getMainCamera().getPosition().distanceTo(origin));
-            if (detail != null) throwMissileFragments(level, origin, payload.direction(), 1, .5f, 0x776B63, detail);
-        } else {
-            throwDebris(level, origin, scale, dimensionFactor, density, payload.kind(), axis);
+        if (hull) {
+            // A hull impact has no ground dust ring, but must retain smoke independently of fire opacity.
+            float smokeAlpha = ImpactExplosionConfig.smokeOpacity.get().floatValue();
+            int coldCount = scaledCount((int)Math.ceil(ImpactExplosionConfig.smokeCount.get()*.35), density);
+            double coldSize = scale*ImpactExplosionConfig.smokeRadius.get()*.65;
+            int duration = Math.max(6, ImpactExplosionConfig.smokeTicks.get()/2);
+            for (int i=0;smokeAlpha>0 && i<coldCount;i++) {
+                Vec3 direction = sphereDirection(random,axis);
+                Vec3 birth = origin.add(axis.scale(.15)).add(direction.scale(coldSize*.12));
+                var puff = new ImpactExplosionSmoke(level,birth,direction.scale(coldSize*.65).add(0,coldSize*.25,0),
+                    direction,(float)(coldSize*(.85+.3*random.nextDouble())),smokeAlpha,.95f,
+                    duration,false,false,1,light);
+                mc.particleEngine.add(puff);
+            }
         }
-        if (airburst) {
+
+        if (geometryFragments) {
+            if (interception) {
+                var detail = InterceptionStyle.Detail.at(mc.gameRenderer.getMainCamera().getPosition().distanceTo(origin));
+                if (detail != null) throwMissileFragments(level, origin, payload.direction(), 1, .5f, 0x776B63, detail);
+            } else {
+                throwDebris(level, origin, scale, dimensionFactor, density, payload.kind(), axis);
+            }
+        }
+        if (airburst && sparkStreaks) {
             throwSparks(level, origin, scale, dimensionFactor, density, true);
         }
     }
@@ -344,13 +370,13 @@ public final class ImpactExplosionSmoke extends Particle {
     }
 
     private static void spawnBuried(ClientLevel level, Vec3 origin, Vec3 direction,
-                                    double scale, double fireScale, double dimensionFactor, double density,
+                                    double scale, double fireScale, double dimensionFactor, double density,double countFactor,
                                     int color, boolean shallowVent, double dustHeight) {
         boolean vented = direction.lengthSqr() > .5;
         if (vented) {
             int jets = scaledCount(ImpactExplosionConfig.buriedColumnCount.get(), density);
             spawnDustCurtain(level, origin, direction, scale, jets, color, DustCurtain.BURIED, dustHeight);
-            if (shallowVent) spawnVentFireball(level, origin, direction, fireScale, density);
+            if (shallowVent) spawnVentFireball(level, origin, direction, fireScale, density,countFactor);
             throwDebris(level, origin, scale, dimensionFactor, density, BlastPreviewPayload.Kind.BURIED, direction);
         }
 
@@ -387,7 +413,7 @@ public final class ImpactExplosionSmoke extends Particle {
         }
     }
 
-    private static void spawnVentFireball(ClientLevel level, Vec3 origin, Vec3 direction, double scale, double density) {
+    private static void spawnVentFireball(ClientLevel level, Vec3 origin, Vec3 direction, double scale, double density,double countFactor) {
         float opacity = ImpactExplosionConfig.fireOpacity.get().floatValue();
         if (opacity <= 0) return;
         int lobes = scaledCount(ImpactExplosionConfig.fireCount.get(), density * .80);
@@ -409,7 +435,7 @@ public final class ImpactExplosionSmoke extends Particle {
             puff.luminousTicks = hotTicks;
             puff.frontLoadedRise = true;
             if (i == 0) {
-                puff.stemPuffs = 2;
+                puff.stemPuffs = scaledCount(2,countFactor);
                 puff.nextStemTick = hotTicks / 2;
                 puff.stemInterval = Math.max(3, hotTicks / 2);
             }
@@ -552,6 +578,9 @@ public final class ImpactExplosionSmoke extends Particle {
 
     private static int scaledCount(int count, double density) {
         return (int)Math.ceil(count * density);
+    }
+    private static double particleCountFactor(double power){
+        return ExplosionParticleCounts.factor(power,ImpactExplosionConfig.minimumPowerParticleFraction.get());
     }
 
     private static double floorBelow(ClientLevel level, Vec3 from, double distance) {

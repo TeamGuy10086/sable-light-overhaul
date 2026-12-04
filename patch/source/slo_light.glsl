@@ -1218,6 +1218,29 @@ bool casts = !flood && (sloShadowMask & (1 << slot)) != 0;
 // A finite luminous segment, with rounded irradiance falloff around both ends.
 #ifndef SLO_PLASMA_SOURCES
 #define SLO_PLASMA_SOURCES
+#ifndef SLO_PLASMA_STYLE
+#define SLO_PLASMA_STYLE
+// w=1+distortion. A missing v3 mod leaves w=0, preserving the legacy palette.
+uniform vec4 sloPlasmaColor0, sloPlasmaColor1, sloPlasmaColor2, sloPlasmaColor3;
+vec4 slo_plasma_color(int slot) {
+    if(slot==0) return sloPlasmaColor0;
+    if(slot==1) return sloPlasmaColor1;
+    if(slot==2) return sloPlasmaColor2;
+    return sloPlasmaColor3;
+}
+vec3 slo_plasma_tint(vec3 legacy, int slot) {
+    vec4 style=slo_plasma_color(slot);
+    if(style.w<0.5 || style.x<0.0) return legacy;
+    float value=max(legacy.r,max(legacy.g,legacy.b));
+    float white=min(legacy.r,min(legacy.g,legacy.b))/max(value,1e-6);
+    return value*mix(clamp(style.rgb,0.0,1.0),vec3(1.0),clamp(white,0.0,1.0));
+}
+vec3 slo_plasma_day_target(int slot) {
+    vec4 style=slo_plasma_color(slot);
+    return style.w<0.5 || style.x<0.0 ? vec3(0.16,-0.76,-0.85) : clamp(style.rgb,0.0,1.0)*1.01-0.85;
+}
+#endif
+
 uniform vec4 sloPlasmaExtinction;
 uniform vec4 sloPlasmaStart0, sloPlasmaAxis0, sloPlasmaFlow0;
 uniform vec4 sloPlasmaStart1, sloPlasmaAxis1, sloPlasmaFlow1;
@@ -1225,10 +1248,35 @@ uniform vec4 sloPlasmaStart2, sloPlasmaAxis2, sloPlasmaFlow2;
 uniform vec4 sloPlasmaStart3, sloPlasmaAxis3, sloPlasmaFlow3;
 #endif
 
-float slo_cylinder_diffuse(vec3 pos, vec3 normal, vec4 source, vec4 beam, vec4 phase, float daylight) {
+#ifndef SLO_PLASMA_END_GRID
+#define SLO_PLASMA_END_GRID
+uniform sampler2D sloPlasmaEndDepth;
+uniform vec4 sloPlasmaEndSide0, sloPlasmaEndSide1, sloPlasmaEndSide2, sloPlasmaEndSide3;
+vec4 slo_plasma_grid_side(int slot) {
+    if (slot == 0) return sloPlasmaEndSide0;
+    if (slot == 1) return sloPlasmaEndSide1;
+    if (slot == 2) return sloPlasmaEndSide2;
+    return sloPlasmaEndSide3;
+}
+float slo_plasma_end_length(vec3 pos, vec4 source, vec4 beam, int slot) {
+    vec4 side = slo_plasma_grid_side(slot);
+    if (!(side.w > 0.0)) return source.w;
+    vec3 local = pos - (source.xyz + beam.xyz * source.w);
+    vec3 up = normalize(cross(beam.xyz, side.xyz));
+    vec2 grid = vec2(dot(local, side.xyz), dot(local, up)) / side.w;
+    // The halo outside the bright core inherits the nearest radial edge's end depth.
+    grid *= min(1.0, 4.7 / max(length(grid), 0.001));
+    ivec2 cell = ivec2(clamp(floor(grid + 5.5), vec2(0.0), vec2(10.0)));
+    float depth = texelFetch(sloPlasmaEndDepth, ivec2(slot * 11 + cell.x, cell.y), 0).r;
+    return max(0.0, source.w - 2.2 + depth);
+}
+#endif
+
+float slo_cylinder_diffuse(vec3 pos, vec3 normal, vec4 source, vec4 beam, vec4 phase, float daylight, int slot) {
     if (!(source.w > 0.0 && beam.w > 0.0 && dot(beam.xyz, beam.xyz) > 0.99)) return 0.0;
     vec3 local = pos - source.xyz;
-    float along = clamp(dot(local, beam.xyz), 0.0, source.w);
+    float limit = slo_plasma_end_length(pos, source, beam, slot);
+    float along = clamp(dot(local, beam.xyz), 0.0, limit);
     vec3 toAxis = beam.xyz * along - local;
     float radius = beam.w * mix(3.0, 2.55, daylight);
     float dist2 = dot(toAxis, toAxis);
@@ -1236,8 +1284,8 @@ float slo_cylinder_diffuse(vec3 pos, vec3 normal, vec4 source, vec4 beam, vec4 p
     float dist = sqrt(dist2);
     // Two nearby axial samples give even the terminal face a finite source to look at.
     float width = min(1.0, 0.5 * source.w);
-    vec3 a = beam.xyz * max(0.0, along - width) - local;
-    vec3 b = beam.xyz * min(source.w, along + width) - local;
+    vec3 a = beam.xyz * max(0.0, along - width) - local + normal * (beam.w * 0.23);
+    vec3 b = beam.xyz * min(limit, along + width) - local + normal * (beam.w * 0.23);
     float cosA = dot(normal, a) * inversesqrt(max(dot(a,a), 1e-6));
     float cosB = dot(normal, b) * inversesqrt(max(dot(b,b), 1e-6));
     float incidence = max(max(cosA, cosB), 0.0);
@@ -1267,24 +1315,30 @@ float slo_cylinder_diffuse(vec3 pos, vec3 normal, vec4 source, vec4 beam, vec4 p
 
 #ifdef SLO_PHOTON_PLASMA_SHADOW
 float sloPlasmaDayMix = 0.0;
+vec3 sloPlasmaDayTarget = vec3(0.16,-0.76,-0.85);
 
 vec3 slo_plasma_daylight_shift(vec3 ambient, float weight) {
     // Shift existing diffuse daylight toward warm red before exposure and material albedo.
-    return ambient * vec3(0.16, -0.76, -0.85) * weight;
+    return ambient * sloPlasmaDayTarget * weight;
 }
 #endif
 
 vec3 slo_plasma_surface(vec3 pos, vec3 normal) {
     float day = clamp(time_noon * sloFieldSkylight, 0.0, 1.0);
-    float total = (1.0 - sloPlasmaExtinction[0]) * slo_cylinder_diffuse(pos, normal, sloPlasmaStart0, sloPlasmaAxis0, sloPlasmaFlow0, day)
-                + (1.0 - sloPlasmaExtinction[1]) * slo_cylinder_diffuse(pos, normal, sloPlasmaStart1, sloPlasmaAxis1, sloPlasmaFlow1, day)
-                + (1.0 - sloPlasmaExtinction[2]) * slo_cylinder_diffuse(pos, normal, sloPlasmaStart2, sloPlasmaAxis2, sloPlasmaFlow2, day)
-                + (1.0 - sloPlasmaExtinction[3]) * slo_cylinder_diffuse(pos, normal, sloPlasmaStart3, sloPlasmaAxis3, sloPlasmaFlow3, day);
+    vec4 weights=vec4(
+        (1.0-sloPlasmaExtinction[0])*slo_cylinder_diffuse(pos,normal,sloPlasmaStart0,sloPlasmaAxis0,sloPlasmaFlow0,day,0),
+        (1.0-sloPlasmaExtinction[1])*slo_cylinder_diffuse(pos,normal,sloPlasmaStart1,sloPlasmaAxis1,sloPlasmaFlow1,day,1),
+        (1.0-sloPlasmaExtinction[2])*slo_cylinder_diffuse(pos,normal,sloPlasmaStart2,sloPlasmaAxis2,sloPlasmaFlow2,day,2),
+        (1.0-sloPlasmaExtinction[3])*slo_cylinder_diffuse(pos,normal,sloPlasmaStart3,sloPlasmaAxis3,sloPlasmaFlow3,day,3));
+    float total=dot(weights,vec4(1.0));
 #ifdef SLO_PHOTON_PLASMA_SHADOW
-    // Use the already-shadowed field so blocked and unlit surfaces retain their daylight.
-    sloPlasmaDayMix = day * (1.0 - exp(-3.0 * max(total, 0.0)));
+    sloPlasmaDayMix=day*(1.0-exp(-3.0*max(total,0.0)));
+    sloPlasmaDayTarget=(weights.x*slo_plasma_day_target(0)+weights.y*slo_plasma_day_target(1)
+        +weights.z*slo_plasma_day_target(2)+weights.w*slo_plasma_day_target(3))/max(total,1e-6);
 #endif
-    return mix(vec3(4.0, 0.46, 0.10), vec3(12.0, 0.80, 0.16), day) * total;
+    vec3 legacy=mix(vec3(4.0,0.46,0.10),vec3(12.0,0.80,0.16),day);
+    return weights.x*slo_plasma_tint(legacy,0)+weights.y*slo_plasma_tint(legacy,1)
+         + weights.z*slo_plasma_tint(legacy,2)+weights.w*slo_plasma_tint(legacy,3);
 }
 
 vec3 get_slo_lighting(vec3 scene_pos, vec3 normal, vec3 flat_normal, float ao, float skylight,

@@ -337,7 +337,7 @@ public final class GroundDustParticle extends WindborneParticle {
         return Math.min(Math.max(chosen, 0), this.lifetime - 1);
     }
     @Override public ParticleRenderType getRenderType() {
-        return softMuzzleHaze ? MuzzleParticleLayer.TYPE : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        return softMuzzleHaze || MuzzleParticleLayer.ribbonReady() ? MuzzleParticleLayer.TYPE : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
     /**
      * Keeps a puff that is allowed to sink at least the configured distance above the block under it.
@@ -363,6 +363,7 @@ public final class GroundDustParticle extends WindborneParticle {
     /** Dust is one quad; haze uses three low-opacity overlapping lobes. */
     @Override public void render(VertexConsumer buffer, Camera camera, float partialTick) {
         if (!ClientFlashes.effectsEnabled() || epoch != ClientFlashes.visualEpoch()) return;
+        if(MuzzleParticleLayer.ribbonReady() && SmokeResolution.capture(this,8))return;
         if (softMuzzleHaze) {
             renderSoftHaze(buffer, camera, partialTick);
             return;
@@ -451,11 +452,11 @@ public final class GroundDustParticle extends WindborneParticle {
         buffer.addVertex(ox + right.x() * dx + up.x() * dy, oy + right.y() * dx + up.y() * dy, oz + right.z() * dx + up.z() * dy)
                 .setUv(u, v)
                 .setColor(Math.min(1.0F, rCol * brightness), Math.min(1.0F, gCol * brightness), Math.min(1.0F, bCol * brightness), alpha)
-                .setLight(light);
+                .setLight(MuzzleParticleLayer.ribbonReady()?MuzzleParticleLayer.markLight(light,false):light);
     }
     public static final class Provider implements ParticleProvider<GroundDustParticleData> {
         private final SpriteSet sprites;
-        public Provider(SpriteSet sprites) { this.sprites = sprites; sharedSprites = sprites; HullDustParticle.sprites(sprites); }
+        public Provider(SpriteSet sprites) { this.sprites = sprites; sharedSprites = sprites; HullDustParticle.sprites(sprites); DownwashClient.sprites(sprites); }
         @Override public Particle createParticle(GroundDustParticleData data, ClientLevel level,
                 double x, double y, double z, double dx, double dy, double dz) {
             if (data.haze() && !ClientFlashes.effectsEnabled()) return null;

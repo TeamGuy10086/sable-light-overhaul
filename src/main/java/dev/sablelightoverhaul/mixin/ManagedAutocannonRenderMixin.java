@@ -10,6 +10,7 @@ import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjec
 public abstract class ManagedAutocannonRenderMixin {
  @Inject(method="render(Lrbasamoyai/createbigcannons/munitions/autocannon/AbstractAutocannonProjectile;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",at=@At("HEAD"),cancellable=true,require=1)
  private void slo$managed(AbstractAutocannonProjectile projectile,float yaw,float partial,PoseStack stack,MultiBufferSource buffers,int light,CallbackInfo ci){
+  if(dev.sablelightoverhaul.client.CbcMathShellModels.isDisplay(projectile))return;
   if(dev.sablelightoverhaul.client.HealthbarFlightBridge.owns(projectile.getUUID())
      ||dev.sablelightoverhaul.client.ProjectileStreaks.active(projectile.getId()))ci.cancel();
   else if(projectile.isTracer()&&!(projectile.getOrientation().lengthSqr()>=1e-4))ci.cancel();

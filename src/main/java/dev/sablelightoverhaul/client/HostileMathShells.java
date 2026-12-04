@@ -117,7 +117,8 @@ public final class HostileMathShells {
         boolean changed = previous == null || !sameSegment(previous.shell(), shell);
         var track = changed ? new Track(shell, previous == null ? nextStreak++ : previous.streak(), lastPacket) : previous;
         if (shell.tracer() && changed && !shell.previous().equals(shell.current())) {
-            ProjectileStreaks.acceptConfirmedNaval(level, track.streak(), shell.previous(), shell.current(), shell.terminal());
+            ProjectileStreaks.acceptConfirmedNaval(level,track.streak(),shell.previous(),shell.current(),shell.terminal());
+            ProjectileStreaks.body(track.streak(),shell.model().id().toString());
         }
         if (shell.terminal()) ProjectileStreaks.finish(track.streak());
         return track;
@@ -172,6 +173,10 @@ public final class HostileMathShells {
 
     static Iterable<Track> tracks(ClientLevel level) {
         return world == level && ProjectileStreaks.visualTick() - lastPacket <= 4 ? tracks.values() : List.of();
+    }
+
+    static Track track(ClientLevel level,UUID carrier){
+        return world==level&&level!=null&&ProjectileStreaks.visualTick()-lastPacket<=4?tracks.get(carrier):null;
     }
 
     public static Vec3 position(ClientLevel level, UUID carrier, float partial) {

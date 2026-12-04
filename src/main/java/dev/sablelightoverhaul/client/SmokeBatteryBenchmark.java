@@ -98,7 +98,7 @@ public final class SmokeBatteryBenchmark {
         if(run!=null||mc.level==null||mc.player==null||!BigSmokeParticle.available()||(IrisCompat.shaderPackInUse()&&!ClientFlashes.inPackLighting())
             ||MuzzleParticleLayer.mode()!=MuzzleParticleLayer.Mode.FIXED){message("Use native/SLO Only or a supported Advanced shader pack, enter a world, select /slosmoke fixed, and stop any active battery first.");return 0;}
         if(mode!=Mode.BASELINE && IrisCompat.shaderPackInUse() && !SmokeResolution.photon()){
-            message("Shader resolution comparisons require the patched Photon pack in Advanced mode.");
+            message("Shader resolution comparisons require a patched ShaderPack in Advanced mode.");
             return 0;
         }
         if(!IrisCompat.shaderPackInUse()&&mc.options.graphicsMode().get()==net.minecraft.client.GraphicsStatus.FABULOUS){message("Use Fast/Fancy for this native framebuffer experiment.");return 0;}

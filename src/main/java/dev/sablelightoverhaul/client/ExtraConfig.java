@@ -173,7 +173,7 @@ public final class ExtraConfig {
   STREAK_AUTO_WIDTH=b.comment("机炮亮线的基础总宽度（格），适用于单管和双管机炮。").defineInRange("autocannonWidth",0.05,0.005,2.0);
   STREAK_AUTO_MIN_PIXELS=b.comment("远处机炮亮线的最小屏幕宽度（像素），随距离增宽至最多 1 格。").defineInRange("autocannonMinPixels",1.25,0.0,4.0);
   STREAK_MIN_PIXELS=b.comment("远距亮线最小屏幕宽度（像素）；避免离开实体追踪距离后细到不可见，受最大世界宽度限制。").defineInRange("minPixels",0.75,0.0,4.0);
-  STREAK_MAX_WIDTH=b.comment("远距亮线增宽上限（格），不会无限随距离放大；不会压低手动设定的基础宽度。").defineInRange("maxWorldWidth",1.0,0.01,8.0);
+  STREAK_MAX_WIDTH=b.comment("亮线总宽度上限（格），同时限制基础宽度和远距增宽。").defineInRange("maxWorldWidth",1.0,0.01,8.0);
   STREAK_TICKS=b.comment("视觉暂留时间（tick），20 tick=1秒；决定亮线记录多长的已飞行轨迹。").defineInRange("persistenceTicks",3.0,0.1,8.0);
   STREAK_LENGTH=b.comment("亮线长度上限（格）；高速弹不会产生无限长光柱。").defineInRange("maxLength",48.0,0.1,256.0);
   STREAK_COLOR=b.comment("亮线颜色，RGB 整数 0xRRGGBB。").defineInRange("color",0xFFE3AC,0,0xFFFFFF);

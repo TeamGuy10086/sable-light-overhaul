@@ -54,9 +54,10 @@ public final class ImpactClassifier {
         float solidity = ShockwavePayload.solidity(yield, reach);
         int tier = tierOf(yield);
         ShockwavePayload.BlastClass blastClass = classify(level, center, reach, solidity);
+        Vec3 hullNormal = HullExplosionSurface.normal(level, center);
         var source = explosion.getDirectSourceEntity();
-        var impact = new EffectApi.ImpactEvent(level, center, null, yield, solidity, reach, blocks.size(),
-                ShockwavePayload.toHitClass(blastClass), tier, source, null, DefaultSpecs.forImpact(),
+        var impact = new EffectApi.ImpactEvent(level, center, hullNormal, yield, solidity, reach, blocks.size(),
+                hullNormal == null ? ShockwavePayload.toHitClass(blastClass) : EffectApi.HitClass.BLOCK, tier, source, null, DefaultSpecs.forImpact(),
                 EffectApi.Cancellation.none());
         report(level, event, impact, blastClass);
         return impact;
@@ -155,8 +156,8 @@ public final class ImpactClassifier {
         if (!LightingCommon.on(LightingCommon.GEN_DEBUG) || !worthDrawing(impact)) return;
         var logger = com.mojang.logging.LogUtils.getLogger();
         int blocks = impact.affectedBlocks();
-        logger.info("Sable Light Overhaul blast: class={} blocks={} surfaceDelta={} downUp={} solidity={}",
-                blastClass, blocks,
+        logger.info("Sable Light Overhaul blast: class={} hitClass={} blocks={} surfaceDelta={} downUp={} solidity={}",
+                blastClass, impact.hitClass(), blocks,
                 fmt(impact.center().y - level.getHeight(
                         net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
                         (int) Math.floor(impact.center().x), (int) Math.floor(impact.center().z))),

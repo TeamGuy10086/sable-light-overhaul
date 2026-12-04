@@ -32,6 +32,9 @@ public final class ImpactParticle extends TextureSheetParticle {
  private final float streakLengthScale;
  private final boolean shellDebris;
  private final boolean shellSpark;
+ private static final java.util.WeakHashMap<ClientLevel,FragmentCollisionAllocation> COLLISION_ALLOCATIONS=new java.util.WeakHashMap<>();
+ private final boolean colliding;
+ private final Vec3 ballisticOrigin,ballisticVelocity;
  private final int tailTicks;
  private static SpriteSet impactSprites;
  private final float tailOpacity;
@@ -63,12 +66,15 @@ public final class ImpactParticle extends TextureSheetParticle {
   this.lifetime=Math.max(2,data.lifetime());
   this.gravity=1.0F;
   this.friction=this.chip?0.94F:0.97F;
-  this.hasPhysics=true;
+  this.colliding=this.chip && COLLISION_ALLOCATIONS.computeIfAbsent(level,key->new FragmentCollisionAllocation())
+      .next(MuzzleClientConfig.CPU_FRAGMENT_FRACTION.get());
+  this.hasPhysics=colliding;
   this.quadSize=Math.max(0.02F,data.size());
   int rgb=data.color();
   this.setColor(((rgb>>16)&0xFF)/255.0F,((rgb>>8)&0xFF)/255.0F,(rgb&0xFF)/255.0F);
   this.setAlpha(baseAlpha);
   this.setParticleSpeed(dx,dy,dz);
+  this.ballisticOrigin=new Vec3(x,y,z);this.ballisticVelocity=new Vec3(dx,dy,dz);
   this.roll=random.nextFloat()*6.2832F;
   this.oRoll=this.roll;
   this.setSprite(sprites.get(this.random));
@@ -196,6 +202,30 @@ public final class ImpactParticle extends TextureSheetParticle {
  record DebrisFrame(double previousX, double previousY, double previousZ, double x, double y, double z,
                     float previousRoll, float roll, float size, int light,
                     Vec3 trailingDirection, float lineLength, float lineHalfWidth) {}
+ record BallisticFrame(Vec3 origin,Vec3 velocity,float gravity,float size,float roll,int lifetime,
+                       int mode,float widthScale,float lengthScale,float spin,int light) {}
+ BallisticFrame ballisticFrame(){return new BallisticFrame(ballisticOrigin,ballisticVelocity,(float)downwardAcceleration,
+     quadSize,roll,lifetime,shellDebris?0:chip?3:shellSpark?4:streak?1:2,
+     chip?ExtraConfig.AP_CHIP_WIDTH.get().floatValue():streakWidthScale*(shellSpark?1:ExtraConfig.AP_STREAK_WIDTH.get().floatValue()),
+     streakLengthScale,chip?.45f:0,getLightColor(0));}
+ boolean colliding(){return colliding;}
+ void tickGpu(){
+  if(!ClientFlashes.effectsEnabled()||epoch!=ClientFlashes.visualEpoch()||++age>=lifetime){remove();return;}
+  // Only a smoke wake needs CPU positions; the visible fragment stays entirely shader-generated.
+  if(tailTicks>0){
+   Vec3 start=ballisticAt(age-1),end=ballisticAt(age);
+   float next=tailDistance+(float)start.distanceTo(end);
+   ExplosionTrailMesh.addDebrisWake(start,end,quadSize,tailTicks,tailOpacity,tailDistance,next,getLightColor(0));tailDistance=next;
+  }
+ }
+ private Vec3 ballisticAt(int tick){return ballisticOrigin.add(ballisticVelocity.scale(tick)).add(0,-downwardAcceleration*tick*(tick+1)*.5,0);}
+ void restoreGpuState(){
+  var old=ballisticAt(Math.max(0,age-1));var now=ballisticAt(age);
+  setPos(now.x,now.y,now.z);xo=old.x;yo=old.y;zo=old.z;
+  xd=ballisticVelocity.x;yd=ballisticVelocity.y-downwardAcceleration*age;zd=ballisticVelocity.z;
+  roll+=age*(chip?.45f:0);oRoll=roll-(chip?.45f:0);
+  if(!shellDebris&&!shellSpark){float progress=(float)age/lifetime;setAlpha(baseAlpha*(1-progress*progress));}
+ }
  DebrisFrame debrisFrame(){
   Vec3 trail = Vec3.ZERO;
   float length = 0;
@@ -217,8 +247,8 @@ public final class ImpactParticle extends TextureSheetParticle {
   public Provider(SpriteSet sprites){this.sprites=sprites;impactSprites=sprites;}
   @Override public Particle createParticle(ImpactParticleData data,ClientLevel level,double x,double y,double z,double dx,double dy,double dz){
    var particle = new ImpactParticle(level,x,y,z,dx,dy,dz,data,sprites);
-   if ((data.isShellDebris() || particle.shellSpark) && net.neoforged.fml.ModList.get().isLoaded("flywheel")
-       && FlywheelDebris.submit(level, particle, data.color(), particle.shellSpark)) return null;
+   if ((data.isShellDebris() || particle.shellSpark || !particle.colliding) && net.neoforged.fml.ModList.get().isLoaded("flywheel")
+       && FlywheelDebris.submit(level, particle, data.color(), !particle.chip)) return null;
    return particle;
   }
  }

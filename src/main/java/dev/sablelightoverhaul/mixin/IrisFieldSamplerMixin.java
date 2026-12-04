@@ -20,8 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * both answered "not here": {@code addLevelSamplers} accepted the name in some programs and the shader still
  * sampled zero, and {@code addCustomTextures} reported {@code bound=false} for all 240 programs of a session.
  * Guessing at one method per launch is what has made this take so long, so all four registration points are
- * hooked at once and each reports its own pass count and result. The one that binds wins; the others are inert
- * after the first successful bind and can be removed.
+ * hooked at once and each reports its own pass count and result. IrisSamplerDedupMixin makes successful
+ * registrations idempotent on the underlying program builder, including calls through wrapper holders.
  *
  * <p>Iris' own code answers the last question this file had: {@code addCustomTextures} passes {@code null} for the
  * {@code GlSampler} when it registers a pack's own custom textures, so a null sampler is not a fault.
@@ -35,6 +35,8 @@ public abstract class IrisFieldSamplerMixin {
 
     private static void offer(String where, SamplerHolder holder) {
         try {
+            holder.addDynamicSampler(TextureType.TEXTURE_2D,
+                dev.sablelightoverhaul.client.LaserTestRenderer::endDepthTexture,null,"sloPlasmaEndDepth");
             holder.addDynamicSampler(TextureType.TEXTURE_2D,
                     dev.sablelightoverhaul.client.SmokeFlipbook::tankTexture, null, "sloTankSmokeAtlas");
             holder.addDynamicSampler(TextureType.TEXTURE_2D,

@@ -42,12 +42,21 @@ final class FlywheelDebris implements Effect {
         SimpleMaterial.builderOf(Materials.SOLID_UNSHADED_BLOCK)
             .texture(ResourceLocation.fromNamespaceAndPath("sablelightoverhaul", "textures/particle/volume_white.png"))
             .backfaceCulling(false).useLight(false).mipmap(false).build());
+    private static final Model FADING_SPARK=new SingleMeshModel(new SparkMesh(),
+        SimpleMaterial.builderOf(Materials.SOLID_UNSHADED_BLOCK)
+            .texture(ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/particle/volume_white.png"))
+            .backfaceCulling(false).useLight(false).mipmap(false)
+            .transparency(dev.engine_room.flywheel.api.material.Transparency.TRANSLUCENT)
+            .writeMask(dev.engine_room.flywheel.api.material.WriteMask.COLOR).build());
 
     private final ClientLevel level;
     private final ImpactParticle fragment;
     private final Model model;
     private final int color;
     private final boolean spark;
+    private final boolean ballistic;
+    private final ImpactParticle.BallisticFrame birth;
+    private final int birthTick;
     private final VisualManager<Effect> manager;
     private volatile ImpactParticle.DebrisFrame frame;
 
@@ -57,7 +66,10 @@ final class FlywheelDebris implements Effect {
         this.color = color;
         this.manager = manager;
         this.spark = spark;
-        this.model = spark ? SPARK : MODELS[level.random.nextInt(MODELS.length)];
+        this.ballistic = !fragment.colliding();
+        this.birth=fragment.ballisticFrame();
+        this.birthTick=Minecraft.getInstance().levelRenderer.getTicks();
+        this.model = birth.mode()==0 ? MODELS[level.random.nextInt(MODELS.length)] : birth.mode()==4 ? SPARK : FADING_SPARK;
         this.frame = fragment.debrisFrame();
     }
 
@@ -80,11 +92,12 @@ final class FlywheelDebris implements Effect {
             var effect = it.next();
             if (effect.level == mc.level && effect.manager == currentManager) {
                 if (!mc.isPaused()) {
-                    effect.fragment.tick();
-                    if (effect.fragment.isAlive()) effect.frame = effect.fragment.debrisFrame();
+                    if(effect.ballistic)effect.fragment.tickGpu();else effect.fragment.tick();
+                    if (!effect.ballistic && effect.fragment.isAlive()) effect.frame = effect.fragment.debrisFrame();
                 }
                 if (effect.fragment.isAlive()) continue;
             } else if (effect.level == mc.level && effect.fragment.isAlive()) {
+                if(effect.ballistic)effect.fragment.restoreGpuState();
                 mc.particleEngine.add(effect.fragment);
             }
             effect.manager.queueRemove(effect);
@@ -95,7 +108,31 @@ final class FlywheelDebris implements Effect {
     @Override public ClientLevel level() { return level; }
 
     @Override public EffectVisual<?> visualize(VisualizationContext context, float partialTick) {
-        return new Visual(context, partialTick);
+        return ballistic?new GpuVisual(context):new Visual(context, partialTick);
+    }
+
+    private final class GpuVisual implements EffectVisual<FlywheelDebris>,SimpleDynamicVisual {
+        private final VisualizationContext context;
+        private final BallisticInstance instance;
+        private net.minecraft.core.Vec3i origin;
+        GpuVisual(VisualizationContext context){
+            this.context=context;
+            instance=context.instancerProvider().instancer(BallisticInstance.TYPE,model).createInstance();
+            float[] d=instance.data;
+            d[3]=birth.lifetime();d[4]=(float)birth.velocity().x;d[5]=(float)birth.velocity().y;d[6]=(float)birth.velocity().z;d[7]=birth.gravity();
+            d[8]=birthTick;d[9]=birth.roll();d[10]=birth.size();d[11]=birth.mode();
+            d[12]=birth.widthScale();d[13]=birth.lengthScale();d[14]=birth.spin();d[15]=birth.light();
+            d[16]=(color>>16&255)/255f;d[17]=(color>>8&255)/255f;d[18]=(color&255)/255f;d[19]=birth.mode()==3?.7f:1;
+            rebase();
+        }
+        private void rebase(){
+            var next=context.renderOrigin();if(next.equals(origin))return;origin=new net.minecraft.core.Vec3i(next.getX(),next.getY(),next.getZ());
+            instance.data[0]=(float)(birth.origin().x-origin.getX());instance.data[1]=(float)(birth.origin().y-origin.getY());instance.data[2]=(float)(birth.origin().z-origin.getZ());
+            instance.setChanged();
+        }
+        @Override public void beginFrame(DynamicVisual.Context frameContext){rebase();}
+        @Override public void update(float partial){rebase();}
+        @Override public void delete(){instance.delete();}
     }
 
     private final class Visual implements EffectVisual<FlywheelDebris>, SimpleDynamicVisual {

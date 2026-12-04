@@ -29,7 +29,7 @@ public final class HostileShellClient {
     private static List<HostileShellPayload.Shell> shells = List.of();
     private static final IntOpenHashSet measuredIds = new IntOpenHashSet();
     private static long serverTick = Long.MIN_VALUE, receivedAt;
-    private static MethodHandle renderer;
+    private static MethodHandle renderer,drakeRenderer,drakeDetailedRenderer;
     private static boolean resolved;
     private static MultiBufferSource.BufferSource buffers;
 
@@ -69,7 +69,23 @@ public final class HostileShellClient {
     }
 
     public static boolean replacesMathPlaceholder(String type) {
-        return HostileShellPayload.Model.forType(type) != null && HostileMathShells.negotiated() && resolveRenderer();
+        var model=HostileShellPayload.Model.forType(type);
+        return model!=null&&HostileMathShells.negotiated()&&rendererFor(model)!=null;
+    }
+
+    public static java.util.UUID controlledShellId(java.util.UUID session,long number){
+        return HostileShellPayload.controlledId(session,number);
+    }
+
+    /** An available channel is not a claim on an individual projectile. */
+    public static boolean replacesMathPlaceholder(String type,java.util.UUID carrier){
+        var model=HostileShellPayload.Model.forType(type);
+        var level=Minecraft.getInstance().level;
+        var track=HostileMathShells.track(level,carrier);
+        Vec3 direction=track==null?Vec3.ZERO:track.shell().current().subtract(track.shell().previous());
+        if(direction.lengthSqr()<1e-8){var heading=HealthbarFlightBridge.heading(carrier);if(heading!=null)direction=heading;}
+        return ShellVisualGeometry.canClaim(model,track==null?null:track.shell().model(),
+            model!=null&&rendererFor(model)!=null,HostileMathShells.negotiated()&&track!=null,direction.lengthSqr()>=1e-8);
     }
 
     static void render(RenderLevelStageEvent event) {
@@ -91,7 +107,17 @@ public final class HostileShellClient {
 
         boolean drawn = false;
         for (var track : mathShells) {
-            drawn |= draw(view, track.shell(), track.position(ProjectileStreaks.visualTick(), partial), (int) track.streak());
+            // Known mathematical HE uses the same render-time sample as its caller, not a second receive clock.
+            var sample=track.shell().model()==HostileShellPayload.Model.DRAKE_HE?HealthbarFlightBridge.bodyFrame(track.shell().uuid(),partial):null;
+            if(sample!=null&&!sample.visible())continue;
+            Vec3 at=sample==null?track.position(ProjectileStreaks.visualTick(),partial):sample.position();
+            boolean bodyDrawn=draw(view,track.shell(),at,(int)track.streak(),sample);
+            if(bodyDrawn){
+                Vec3 direction=sample==null?track.shell().current().subtract(track.shell().previous()):sample.heading();
+                if(direction.lengthSqr()<1e-8){var heading=HealthbarFlightBridge.heading(track.shell().uuid());if(heading!=null)direction=heading;}
+                ProjectileStreaks.bodyFrame(track.streak(),track.shell().model().id().toString(),at,direction);
+            }
+            drawn|=bodyDrawn;
         }
         for (var shell : nativeShells) {
             if (shell.terminal() || HostileMathShells.claims(level, shell.uuid()) || HealthbarFlightBridge.owns(shell.uuid())) continue;
@@ -109,8 +135,12 @@ public final class HostileShellClient {
                         org.joml.Vector3fc look, double projectionLimit, double focalPixels) {}
 
     private static boolean draw(View view, HostileShellPayload.Shell shell, Vec3 position, int occlusionId) {
-        if (renderer == null) return false;
-        Vec3 direction = shell.current().subtract(shell.previous()).normalize();
+        return draw(view,shell,position,occlusionId,null);
+    }
+    private static boolean draw(View view,HostileShellPayload.Shell shell,Vec3 position,int occlusionId,HealthbarFlightBridge.BodyFrame sample){
+        var drawRenderer = rendererFor(shell.model());
+        if (drawRenderer == null) return false;
+        Vec3 direction = (sample==null?shell.current().subtract(shell.previous()):sample.heading()).normalize();
         if (direction.lengthSqr() < .5) {
             var heading = HealthbarFlightBridge.heading(shell.uuid());
             if (heading != null) direction = heading.normalize();
@@ -134,16 +164,26 @@ public final class HostileShellClient {
             view.poses.translate(projected.x - view.eye.x, projected.y - view.eye.y, projected.z - view.eye.z);
             // Keep the far proxy rasterizable. The native copy retains its model scale.
             double depth = offset.x * view.look.x() + offset.y * view.look.y() + offset.z * view.look.z();
-            float modelScale = (float) (scale * Math.max(1, 5.0 * depth / Math.max(1, view.focalPixels)));
+            float modelScale = (float) (ShellVisualGeometry.drake(shell.model())?scale:scale * Math.max(1, 5.0 * depth / Math.max(1, view.focalPixels)));
             view.poses.scale(modelScale, modelScale, modelScale);
-            return (boolean) renderer.invokeExact(shell.model().id(), direction, view.poses, (MultiBufferSource) buffers, light);
+            if(ShellVisualGeometry.drake(shell.model())&&drakeDetailedRenderer!=null){
+                float age=sample==null?HealthbarFlightBridge.age(shell.uuid(),view.event.getPartialTick().getGameTimeDeltaPartialTick(false)):sample.age();
+                if(age>=0)return (boolean)drakeDetailedRenderer.invokeExact(shell.model().id(),direction,view.poses,(MultiBufferSource)buffers,light,age,distance*distance);
+            }
+            return (boolean) drawRenderer.invokeExact(shell.model().id(), direction, view.poses, (MultiBufferSource) buffers, light);
         } catch (Throwable error) {
             com.mojang.logging.LogUtils.getLogger().warn("Sable Hostile shell rendering failed", error);
-            renderer = null;
+            if(ShellVisualGeometry.drake(shell.model())){drakeRenderer=null;drakeDetailedRenderer=null;}else renderer=null;
             return false;
         } finally {
             view.poses.popPose();
         }
+    }
+
+    private static MethodHandle rendererFor(HostileShellPayload.Model model){
+        if(model==null||!dev.sablelightoverhaul.api.ClientProjectileModelsApi.enabled(model.id().toString()))return null;
+        resolveRenderer();
+        return ShellVisualGeometry.drake(model)?drakeRenderer:renderer;
     }
 
     private static boolean resolveRenderer() {
@@ -156,7 +196,16 @@ public final class HostileShellClient {
             } catch (ReflectiveOperationException | LinkageError error) {
                 com.mojang.logging.LogUtils.getLogger().warn("Sable Hostile far shell renderer is unavailable", error);
             }
+            try {
+                drakeRenderer=MethodHandles.publicLookup().findStatic(Class.forName("dev.wolfsmobs.client.DrakeFinShellRenderer"),
+                    "renderShell",MethodType.methodType(boolean.class,ResourceLocation.class,Vec3.class,PoseStack.class,MultiBufferSource.class,int.class));
+                try{
+                    drakeDetailedRenderer=MethodHandles.publicLookup().findStatic(Class.forName("dev.wolfsmobs.client.DrakeFinShellRenderer"),
+                        "renderShell",MethodType.methodType(boolean.class,ResourceLocation.class,Vec3.class,PoseStack.class,MultiBufferSource.class,int.class,float.class,double.class));
+                }catch(ReflectiveOperationException|LinkageError oldDrake){drakeDetailedRenderer=null;}
+            } catch(ReflectiveOperationException|LinkageError absentDrake) { drakeRenderer=null; }
+
         }
-        return renderer != null;
+        return renderer != null || drakeRenderer != null;
     }
 }

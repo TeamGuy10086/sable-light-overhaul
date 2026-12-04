@@ -595,6 +595,12 @@ public final class IrisMuzzleBridge {
             holder.uniform4f(UniformUpdateFrequency.PER_FRAME, "sloWaveB" + waveIndex,
                     () -> ShockwaveMesh.waveVector(waveIndex, false));
         }
+        for(int slot=0;slot<WeaponMuzzleClient.RING_SLOTS;slot++){
+            final int index=slot;
+            holder.uniform4f(UniformUpdateFrequency.PER_FRAME,"sloMuzzleRingA"+slot,()->WeaponMuzzleClient.ringUniform(index,0));
+            holder.uniform4f(UniformUpdateFrequency.PER_FRAME,"sloMuzzleRingB"+slot,()->WeaponMuzzleClient.ringUniform(index,1));
+            holder.uniform4f(UniformUpdateFrequency.PER_FRAME,"sloMuzzleRingC"+slot,()->WeaponMuzzleClient.ringUniform(index,2));
+        }
         holder.uniform4f(UniformUpdateFrequency.PER_FRAME, "sloPlasmaExtinction", LaserTestRenderer::extinctionUniform);
         for (int slot = 0; slot < LaserTestRenderer.VOLUME_SLOTS; slot++) {
             final int index = slot;
@@ -602,8 +608,12 @@ public final class IrisMuzzleBridge {
                 () -> LaserTestRenderer.volumeUniform(index, true));
             holder.uniform4f(UniformUpdateFrequency.PER_FRAME, "sloPlasmaAxis" + slot,
                 () -> LaserTestRenderer.volumeUniform(index, false));
+            holder.uniform4f(UniformUpdateFrequency.PER_FRAME, "sloPlasmaEndSide" + slot,
+                () -> LaserTestRenderer.endSideUniform(index));
             holder.uniform4f(UniformUpdateFrequency.PER_FRAME, "sloPlasmaFlow" + slot,
                 () -> LaserTestRenderer.flowUniform(index));
+            holder.uniform4f(UniformUpdateFrequency.PER_FRAME, "sloPlasmaColor" + slot,
+                () -> LaserTestRenderer.colorUniform(index));
         }
         // Spotlight beams and their aperture glow, one numbered sextet per slot (A..F). Numbered vec4s, never
         // arrays: an array uniform has never resolved in this pack.

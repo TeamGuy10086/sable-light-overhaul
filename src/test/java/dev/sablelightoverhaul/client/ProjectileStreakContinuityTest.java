@@ -8,6 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ProjectileStreakContinuityTest {
+    @Test void flakUsesConfiguredCaliberNearCameraAndCapsDistantPixelCompensation() {
+        assertEquals(.19975, ProjectileStreaks.tracerWidth(.29925, .19975, .8, 800, 3));
+        assertEquals(.05, ProjectileStreaks.tracerWidth(.05, .19975, .8, 800, -1));
+        assertEquals(.05, ProjectileStreaks.tracerWidth(.05, .19975, .8, 800, 3));
+        assertEquals(.1, ProjectileStreaks.tracerWidth(.05, .19975, .8, 800, 100));
+        assertEquals(.19975, ProjectileStreaks.tracerWidth(.05, .19975, .8, 800, 1440));
+    }
+
     @Test void largeServerTickPreservesEveryFrameAndTickTransition() {
         long start = 308_673_963L;
         for (long tick = start; tick < start + 64; tick++) {

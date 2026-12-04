@@ -76,6 +76,7 @@ public final class PlumeSmokeParticle extends WindborneParticle implements Track
         return birthSize*(nativeStyle?MuzzleGasModel.nativeSmokeGrowth(progress):MuzzleGasModel.smokeGrowth(progress,data.expansion()));
     }
     @Override public void render(com.mojang.blaze3d.vertex.VertexConsumer out,net.minecraft.client.Camera camera,float partialTick) {
+        if(alpha>0 && SmokeResolution.capture(this))return;
         // Cached mode retains a soft three-lobe field and scene lighting on one quad.
         // The legacy procedural path remains available for visual comparison.
         float size=getQuadSize(partialTick);
@@ -87,7 +88,6 @@ public final class PlumeSmokeParticle extends WindborneParticle implements Track
             float sizeX=size*(1+anisotropy*0.45f);
             float sizeY=size*(1-anisotropy*0.30f);
             if(MuzzleClientConfig.TANK_SMOKE_CACHED.get() && MuzzleParticleLayer.mode()!=MuzzleParticleLayer.Mode.SINGLE){
-                if(alpha>0 && SmokeResolution.capture(this))return;
                 MuzzleSmokeMesh.drawCachedPuff(out,camera,x,y,z,xo,yo,zo,partialTick,sizeX,sizeY,rollNow,maskSeed,
                     rCol,gCol,bCol,alpha,getLightColor(partialTick));
             }else MuzzleSmokeMesh.drawPuffShaped(out,camera,x,y,z,xo,yo,zo,partialTick,sizeX,sizeY,rollNow,maskSeed,
@@ -115,7 +115,7 @@ public final class PlumeSmokeParticle extends WindborneParticle implements Track
     public boolean slo$muzzleManaged(){return true;} public boolean slo$tankControlled(){return true;}
     public static final class Provider implements ParticleProvider<PlumeSmokeParticleData> {
         private final SpriteSet sprites;
-        public Provider(SpriteSet sprites){this.sprites=sprites;BigSmokeParticle.sprites(sprites);TankAfterSmokeClient.sprites(sprites);GroundDustFieldClient.sprites(sprites);}
+        public Provider(SpriteSet sprites){this.sprites=sprites;BigSmokeParticle.sprites(sprites);MissileLaunchClient.sprites(sprites);LauncherVentClient.sprites(sprites);WeaponMuzzleClient.sprites(sprites);SmoothboreMuzzleClient.sprites(sprites);TankAfterSmokeClient.sprites(sprites);GroundDustFieldClient.sprites(sprites);}
         public Particle createParticle(PlumeSmokeParticleData data,ClientLevel level,double x,double y,double z,double dx,double dy,double dz){
             if(!dev.sablelightoverhaul.FlashStore.valid(x,y,z,dx,dy,dz,2)||!Float.isFinite(data.size())||data.size()<=0)return null;
             return new PlumeSmokeParticle(level,x,y,z,dx,dy,dz,data,sprites);

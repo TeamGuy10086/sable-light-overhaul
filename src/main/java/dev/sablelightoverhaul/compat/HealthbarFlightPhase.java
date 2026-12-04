@@ -9,6 +9,7 @@ import java.lang.invoke.MethodType;
 /** The 0.8.216 helpers are optional when loading with the previous Healthbar API. */
 public final class HealthbarFlightPhase {
     private static final MethodHandle PHASE = find(FlightSnapshot.class, "phaseFifths", int.class);
+    private static final MethodHandle SOURCE = find(FlightSnapshot.class, "sourceBody", java.util.UUID.class);
     private static final MethodHandle VISIBLE = find(ClientFlightFrame.class, "visible", boolean.class, double.class);
 
     private static final MethodHandle GROUPED = groupedQuery();
@@ -31,6 +32,13 @@ public final class HealthbarFlightPhase {
     }
 
     private HealthbarFlightPhase() {}
+    /** Optional snapshot metadata; older APIs lacking it keep their legacy tracer style. */
+    public static java.util.UUID sourceBody(FlightSnapshot snapshot) {
+        if(SOURCE==null)return null;
+        try{return (java.util.UUID)SOURCE.invokeExact(snapshot);}
+        catch(RuntimeException|Error ex){throw ex;}
+        catch(Throwable ex){throw new IllegalStateException(ex);}
+    }
 
     private static MethodHandle find(Class<?> owner, String name, Class<?> result, Class<?>... arguments) {
         try {
@@ -52,6 +60,12 @@ public final class HealthbarFlightPhase {
     }
 
     public static boolean isAutocannon(FlightSnapshot snapshot) {
+        return usesConfirmedFeed(snapshot) || (snapshot.profile().family().equals("cbc:external-straight")
+            && snapshot.profile().type().equals("createbigcannons:flak_autocannon"));
+    }
+
+    // Keep visual caliber separate from ownership of the server's confirmed-segment protocol.
+    public static boolean usesConfirmedFeed(FlightSnapshot snapshot) {
         return switch (snapshot.profile().family()) {
             case "cbc-autocannon", "cbc:at-twin", "cbc:external-autocannon-ap" -> true;
             default -> false;

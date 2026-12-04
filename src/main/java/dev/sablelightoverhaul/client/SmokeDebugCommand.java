@@ -88,7 +88,7 @@ public final class SmokeDebugCommand {
             .executes(c -> {int d=com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c,"divisor");
                 if(Integer.bitCount(d)!=1){c.getSource().sendFailure(Component.literal("Use 1, 2, 4, 8 or 16"));return 0;}
                 SmokeResolution.override=d;
-                c.getSource().sendSuccess(()->Component.literal("Smoke resolution divisor="+d+"; applies without shaders or with patched Photon Advanced."),false);return 1;})));
+                c.getSource().sendSuccess(()->Component.literal("Smoke resolution divisor="+d+"; applies without shaders or with a compatible patched ShaderPack in Advanced mode."),false);return 1;})));
         root.then(Commands.literal("resolution").then(Commands.literal("auto").executes(c -> {
             SmokeResolution.override=0;
             c.getSource().sendSuccess(()->Component.literal("Smoke resolution follows the F9 slider."),false);
