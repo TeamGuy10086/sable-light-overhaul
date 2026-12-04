@@ -39,6 +39,7 @@ public final class ProfileServer {
             // visible for the rest of the session and gone the moment the player leaves, which is exactly
             // what the owner saw -- and there was no file on disk at all.
             data.setDirty();
+            ProfileSync.invalidate(level);
             note("stored {} = {} for {} in {}", payload.name(), payload.value(), type, key.localPos());
             // A line that does not depend on the diagnostics switch, because "the per-cannon value did
             // nothing" cannot be answered without knowing whether the write arrived at all. It names the
@@ -75,6 +76,7 @@ public final class ProfileServer {
                     key.stableId());
             if (removed[0] > 0) {
                 data.setDirty();
+                ProfileSync.invalidate(level);
                 note("forgot {} value(s) for {} in {}", removed[0], type, key.localPos());
                 // Same as an edit: recorded, not announced. The page is still open and is told once, on closing.
                 ProfileSessions.touch(player.getUUID(), key, type);
@@ -117,6 +119,7 @@ public final class ProfileServer {
                 });
             });
             data.setDirty();
+            ProfileSync.invalidate(level);
             note("imported {} value(s) over every kind in the paste, at {}", written[0], key.localPos());
             return true;
         });

@@ -56,7 +56,9 @@ public final class ProfileWire {
     }
 
     static String readString(ByteBuf buf) {
-        byte[] bytes = new byte[buf.readInt()];
+        int length = buf.readInt();
+        if (length < 0 || length > buf.readableBytes()) throw new IllegalArgumentException("Invalid profile string length: " + length);
+        byte[] bytes = new byte[length];
         buf.readBytes(bytes);
         return new String(bytes, StandardCharsets.UTF_8);
     }

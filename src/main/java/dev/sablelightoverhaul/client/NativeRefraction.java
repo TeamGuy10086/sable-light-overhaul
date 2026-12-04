@@ -39,10 +39,17 @@ final class NativeRefraction {
                 || event.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) return;
         var waves = Shockwave.waves();
         if (waves.isEmpty()) return;
+        try (var state = NativeRenderState.capture()) {
+            renderWaves(event, waves);
+        }
+    }
+
+    private static void renderWaves(RenderLevelStageEvent event, java.util.List<Shockwave.Wave> waves) {
         var camera = event.getCamera().getPosition();
         var projection = new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
         var main = Minecraft.getInstance().getMainRenderTarget();
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        for (int unit = 0; unit < 3; unit++) org.lwjgl.opengl.GL33.glBindSampler(unit, 0);
         boolean copied = false;
         for (var wave : waves) {
             double size = wave.meshSize * ExtraConfig.SHOCKWAVE_MESH_SCALE.get();
@@ -89,8 +96,7 @@ final class NativeRefraction {
                 GpuLightRenderer.quad(buffer, rect);
                 BufferUploader.drawWithShader(buffer.buildOrThrow());
             } finally {
-                RenderSystem.depthMask(true);
-                RenderSystem.enableDepthTest();
+                shader.clear();
             }
         }
     }

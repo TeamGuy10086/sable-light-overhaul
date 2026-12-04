@@ -31,6 +31,7 @@ __pycache__/
 /*.md
 !/README.md
 !/README.zh-CN.md
+!/TODO.md
 
 # Original shader packs and generated complete packs stay local
 /patch/baselines/

@@ -235,7 +235,7 @@ public final class SableLightOverhaul {
         // that only changes travel. The catalogue is not carried -- both sides derive it from the same code --
         // so the table is the server's presets plus the values it holds, which is what a page reads.
         event.registrar("46").optional().playToServer(ProfileRequestPayload.TYPE,ProfileRequestPayload.CODEC,
-            (payload,context)->context.enqueueWork(()->dev.sablelightoverhaul.lighting.ProfileSync.send(context.player())));
+            (payload,context)->context.enqueueWork(()->dev.sablelightoverhaul.lighting.ProfileSync.request(context.player())));
         event.registrar("46").optional().playToClient(ProfileTablePayload.TYPE,ProfileTablePayload.CODEC,
             (payload,context)->context.enqueueWork(()->dev.sablelightoverhaul.client.ProfileCache.accept(payload)));
         event.registrar("46").optional().playToClient(ProfileChangedPayload.TYPE,ProfileChangedPayload.CODEC,

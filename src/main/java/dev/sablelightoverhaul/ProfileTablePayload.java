@@ -33,43 +33,76 @@ public record ProfileTablePayload(List<Cannon> cannons, Map<String, Double> pres
     public static final Type<ProfileTablePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(SableLightOverhaul.ID, "profile_table"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ProfileTablePayload> CODEC = StreamCodec.of(
+    public static final int MAX_BYTES = 512 * 1024;
+    public static final int MAX_ENTRIES = 4096;
+
+    private static int count(int value) {
+        if (value < 0 || value > MAX_ENTRIES) throw new IllegalArgumentException("Invalid profile table count: " + value);
+        return value;
+    }
+
+    private static final StreamCodec<RegistryFriendlyByteBuf, ProfileTablePayload> RAW_CODEC = StreamCodec.of(
             (buf, payload) -> {
                 buf.writeBoolean(payload.full());
                 // Which mount carries which cannon: one entry per cannon that has fired, sent with every table so
                 // that it heals itself rather than needing invalidation rules of its own.
-                buf.writeVarInt(payload.mounts().size());
+                buf.writeVarInt(count(payload.mounts().size()));
                 payload.mounts().forEach((mount, cannon) -> { buf.writeUtf(mount); buf.writeUtf(cannon); });
-                buf.writeVarInt(payload.presets().size());
+                buf.writeVarInt(count(payload.presets().size()));
                 payload.presets().forEach((name, value) -> { buf.writeUtf(name); buf.writeDouble(value); });
-                buf.writeVarInt(payload.cannons().size());
+                buf.writeVarInt(count(payload.cannons().size()));
                 for (var cannon : payload.cannons()) {
                     ProfileWire.SOURCE_KEY.encode(buf, cannon.key());
                     buf.writeResourceLocation(cannon.kind());
-                    buf.writeVarInt(cannon.values().size());
+                    buf.writeVarInt(count(cannon.values().size()));
                     cannon.values().forEach((name, value) -> { buf.writeUtf(name); buf.writeDouble(value); });
                 }
             },
             buf -> {
                 boolean full = buf.readBoolean();
-                int mountCount = buf.readVarInt();
+                int mountCount = count(buf.readVarInt());
                 var mounts = new LinkedHashMap<String, String>();
                 for (int i = 0; i < mountCount; i++) mounts.put(buf.readUtf(), buf.readUtf());
-                int presetCount = buf.readVarInt();
+                int presetCount = count(buf.readVarInt());
                 var presets = new LinkedHashMap<String, Double>();
                 for (int i = 0; i < presetCount; i++) presets.put(buf.readUtf(), buf.readDouble());
-                int cannonCount = buf.readVarInt();
-                var cannons = new ArrayList<Cannon>(Math.min(cannonCount, 4096));
+                int cannonCount = count(buf.readVarInt());
+                var cannons = new ArrayList<Cannon>(cannonCount);
                 for (int i = 0; i < cannonCount; i++) {
                     var key = ProfileWire.SOURCE_KEY.decode(buf);
                     var kind = buf.readResourceLocation();
-                    int valueCount = buf.readVarInt();
+                    int valueCount = count(buf.readVarInt());
                     var values = new LinkedHashMap<String, Double>();
                     for (int v = 0; v < valueCount; v++) values.put(buf.readUtf(), buf.readDouble());
                     cannons.add(new Cannon(key, kind, Map.copyOf(values)));
                 }
                 return new ProfileTablePayload(List.copyOf(cannons), Map.copyOf(presets), full, Map.copyOf(mounts));
             });
+
+    /** Validate using a bounded buffer before scheduling a network send. */
+    public int encodedSize() {
+        var buf = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(256, MAX_BYTES), net.minecraft.core.RegistryAccess.EMPTY);
+        try {
+            RAW_CODEC.encode(buf, this);
+            return buf.writerIndex();
+        } catch (IndexOutOfBoundsException tooLarge) {
+            throw new IllegalArgumentException("Profile table exceeds " + MAX_BYTES + " bytes", tooLarge);
+        } finally { buf.release(); }
+    }
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, ProfileTablePayload> CODEC = StreamCodec.of(
+        (out, payload) -> {
+            var bounded = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(256, MAX_BYTES), out.registryAccess());
+            try {
+                RAW_CODEC.encode(bounded, payload);
+                out.writeBytes(bounded);
+            } catch (IndexOutOfBoundsException tooLarge) {
+                throw new IllegalArgumentException("Profile table exceeds " + MAX_BYTES + " bytes", tooLarge);
+            } finally { bounded.release(); }
+        }, in -> {
+            if (in.readableBytes() > MAX_BYTES) throw new IllegalArgumentException("Profile table exceeds byte budget");
+            return RAW_CODEC.decode(in);
+        });
 
     @Override public Type<ProfileTablePayload> type() { return TYPE; }
 }

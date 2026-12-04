@@ -1,0 +1,11 @@
+// Opt-in hidden GLFW context test; uses the target MC 1.21.1 LWJGL 3.3.3 native jars already cached.
+gradle.projectsEvaluated {
+    rootProject.tasks.named('test') {
+        systemProperty 'slo.nativeStateCheck', 'true'
+        def nativeJars = rootProject.fileTree(new File(gradle.gradleUserHomeDir, 'caches/modules-2/files-2.1/org.lwjgl')) {
+            include '**/3.3.3/**/*-natives-windows.jar'
+        }
+        if (nativeJars.isEmpty()) throw new GradleException('LWJGL 3.3.3 Windows natives are required for this opt-in test.')
+        classpath += rootProject.files(nativeJars)
+    }
+}

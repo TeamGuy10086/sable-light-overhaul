@@ -34,7 +34,31 @@ public final class ProfileSync {
     private static boolean LOGGED_SEND;
     /** Set once: why the server-side preset table came out the size it did. */
     private static boolean LOGGED_PRESETS;
+    private static final dev.sablelightoverhaul.profiles.ProfileRequestGate REQUESTS = new dev.sablelightoverhaul.profiles.ProfileRequestGate();
+    private static final dev.sablelightoverhaul.profiles.ProfileSnapshotCache<ServerLevel, ProfileTablePayload> SNAPSHOTS = new dev.sablelightoverhaul.profiles.ProfileSnapshotCache<>();
+    private static final java.util.WeakHashMap<ServerPlayer, ProfileTablePayload> SENT = new java.util.WeakHashMap<>();
     private ProfileSync() {}
+
+    public static void invalidate(ServerLevel level) { SNAPSHOTS.invalidate(level); }
+    public static void forget(ServerPlayer player) { REQUESTS.forget(player.connection); SENT.remove(player); }
+
+    /** Optional client retries are cheap and bounded even while profile editing is disabled. */
+    public static void request(net.minecraft.world.entity.player.Player player) {
+        if (!(player instanceof ServerPlayer server) || !server.connection.hasChannel(ProfileTablePayload.TYPE)) return;
+        if (REQUESTS.allow(server.connection, server.level().dimension(), server.serverLevel().getGameTime())) send(server);
+    }
+
+    private static ProfileTablePayload cachedTable(ServerLevel level) {
+        return SNAPSHOTS.get(level, level.getGameTime(), () -> {
+            ProfileTablePayload payload = table(level);
+            try { payload.encodedSize(); }
+            catch (IllegalArgumentException oversized) {
+                com.mojang.logging.LogUtils.getLogger().warn("SLO profile table skipped: {}", oversized.getMessage());
+                return null; // No partial snapshot and no repeated oversized encoding within the cache window.
+            }
+            return payload;
+        });
+    }
 
     /** Every configuration path the server owns that some kind's page shows, with its current value. */
     public static Map<String, Double> presets() {
@@ -111,9 +135,11 @@ public final class ProfileSync {
      */
     public static void announce(ServerLevel level, EffectApi.SourceKey key, ResourceLocation kind) {
         try {
+            invalidate(level);
             var values = ProfileData.get(level).store().allFor(key).get(kind);
             var payload = new ProfileTablePayload(List.of(new ProfileTablePayload.Cannon(key, kind,
                     values == null ? Map.of() : Map.copyOf(values))), presets(), false, MountIndex.snapshot());
+            payload.encodedSize();
             for (var player : level.players()) SloNetwork.sendToPlayer(player, payload);
         } catch (RuntimeException failure) {
             com.mojang.logging.LogUtils.getLogger().warn(
@@ -131,7 +157,9 @@ public final class ProfileSync {
         try {
             if (!(player instanceof ServerPlayer server)) return;
             if (!(server.level() instanceof ServerLevel level)) return;
-            var sent = table(level);
+            if (!server.connection.hasChannel(ProfileTablePayload.TYPE)) return;
+            var sent = cachedTable(level);
+            if (sent == null || SENT.get(server) == sent) return;
             if (!LOGGED_SEND) {
                 LOGGED_SEND = true;
                 com.mojang.logging.LogUtils.getLogger().info(
@@ -140,6 +168,8 @@ public final class ProfileSync {
                         sent.mounts().size());
             }
             SloNetwork.sendToPlayer(server, sent);
+            SENT.put(server, sent);
+            REQUESTS.sent(server.connection, level.dimension(), level.getGameTime());
         } catch (RuntimeException failure) {
             com.mojang.logging.LogUtils.getLogger().warn(
                     "Sable Light Overhaul: could not send the cannon table ({})", failure.toString());
@@ -148,6 +178,7 @@ public final class ProfileSync {
 
     /** Tells everyone in the level about one changed value. Only called when something actually changed. */
     public static void broadcast(ServerLevel level, ProfileChangedPayload payload) {
+        invalidate(level);
         try {
             for (var player : level.players()) SloNetwork.sendToPlayer(player, payload);
         } catch (RuntimeException failure) {

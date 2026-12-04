@@ -69,7 +69,6 @@ public final class GpuLightRenderer {
     };
 
     private record DepthPixel(int x, int y, float projected, float depth, Vec3 receiver) {}
-    private static final int[] SAVED_SAMPLERS = new int[3];
     private static final Vector4f SCRATCH = new Vector4f();
     /** Screen tile edge, in pixels, for the per-tile light lists. */
     private static final int TILE = 16;
@@ -225,6 +224,15 @@ public final class GpuLightRenderer {
         var target = minecraft.getMainRenderTarget();
         if (target == null || !target.useDepth) return;
 
+        try (var state = NativeRenderState.capture()) {
+            renderPass(projection, modelView, camera, minecraft, nativeOnly, missileGlows, target);
+        }
+    }
+
+    private static void renderPass(Matrix4f projection, Matrix4f modelView, net.minecraft.client.Camera camera,
+                                   Minecraft minecraft, boolean nativeOnly,
+                                   List<dev.sablelightoverhaul.api.ClientMissileEffectsApi.Glow> missileGlows,
+                                   RenderTarget target) {
         var cameraPos = camera.getPosition();
         // The fragment shader combines every applicable light for each pixel. The projected
         // bounds only limit where to run it, so their union must be drawn once.
@@ -377,6 +385,7 @@ public final class GpuLightRenderer {
                 ? beginColorProbes(target, projView, cameraPos, renderData) : List.of();
 
         RenderSystem.enableBlend();
+        RenderSystem.blendEquation(org.lwjgl.opengl.GL14.GL_FUNC_ADD);
         RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
         // The pass covers projected bounds rather than world geometry, so depth must not reject it.
         RenderSystem.disableDepthTest();
@@ -384,22 +393,18 @@ public final class GpuLightRenderer {
         GlStateManager._disableCull();
 
         shader.setDefaultUniforms(VertexFormat.Mode.QUADS, modelView, projection, minecraft.getWindow());
-        shader.apply();
-        // ShaderInstance.apply() applies the JSON additive blend state. Override AFTER it.
-        // Screen blending preserves highlight contrast without another scene-colour copy.
-        if (nativeOnly) RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR,
-                GlStateManager.DestFactor.ONE);
         try {
+            shader.apply();
+            // Keep the native screen-blend override local to this pass.
+            if (nativeOnly) RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR,
+                    GlStateManager.DestFactor.ONE);
             // Voxy and Iris also bind textures directly. Bind the actual GL units explicitly
             // for this draw and clear any inherited comparison/filter sampler.
-            bindLightInputs(lod > 0 ? lod : depthId, depthId, tiled ? tileTexture : 0);
+            bindLightTextures(lod > 0 ? lod : depthId, depthId, tiled ? tileTexture : 0);
             lightBuffer.bind();
             lightBuffer.draw();
             if (!colorProbes.isEmpty()) inspectColorProbes(target, colorProbes, renderData);
         } finally {
-            for (int unit = 0; unit < SAVED_SAMPLERS.length; unit++) {
-                GL33.glBindSampler(unit, SAVED_SAMPLERS[unit]);
-            }
             VertexBuffer.unbind();
             shader.clear();
         }
@@ -715,13 +720,6 @@ public final class GpuLightRenderer {
                 readback, slots);
     }
 
-    private static void bindLightInputs(int lodDepth, int sceneDepth, int masks) {
-        for (int unit = 0; unit < SAVED_SAMPLERS.length; unit++) {
-            SAVED_SAMPLERS[unit] = GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING, unit);
-        }
-        bindLightTextures(lodDepth, sceneDepth, masks);
-    }
-
     private static void bindLightTextures(int lodDepth, int sceneDepth, int masks) {
         int active = GlStateManager._getActiveTexture();
         int program = shader.getId();
@@ -822,6 +820,7 @@ public final class GpuLightRenderer {
 
     private static void drawGlows(List<Glow> glows, int depth, int width, int height, Matrix4f projection) {
         RenderSystem.enableBlend();
+        RenderSystem.blendEquation(org.lwjgl.opengl.GL14.GL_FUNC_ADD);
         RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);

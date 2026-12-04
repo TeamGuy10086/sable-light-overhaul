@@ -99,6 +99,7 @@ NeoForge.EVENT_BUS.addListener(ServerProfiles::onLoggedOut);
     private static void onLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         try {
             ProfileSessions.forget(event.getEntity().getUUID());
+            if (event.getEntity() instanceof ServerPlayer player) ProfileSync.forget(player);
         } catch (RuntimeException ignored) {
             // Nothing to do.
         }
@@ -125,6 +126,7 @@ NeoForge.EVENT_BUS.addListener(ServerProfiles::onLoggedOut);
                     // A sweep drops a cannon's whole entry, not one value, so a single change message cannot
                     // describe it. The table is small and this happens when a cannon is dismantled, which is
                     // rare, so everyone is simply given the new one.
+                    ProfileSync.invalidate(level);
                     for (var player : level.players()) ProfileSync.send(player);
                     if (LightingCommon.SPEC.isLoaded() && LightingCommon.on(LightingCommon.EFFECTS_DEBUG)) {
                         com.mojang.logging.LogUtils.getLogger().info(
@@ -137,6 +139,7 @@ NeoForge.EVENT_BUS.addListener(ServerProfiles::onLoggedOut);
                 // A dismantled cannon's mapping is gone, and a stale one would point its successor's shots at
                 // settings that were never its own, so the clients are told at once. Rare enough to be simple.
                 for (ServerLevel level : event.getServer().getAllLevels()) {
+                    ProfileSync.invalidate(level);
                     for (var player : level.players()) ProfileSync.send(player);
                 }
             }

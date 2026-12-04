@@ -83,6 +83,7 @@ public final class DefaultListeners {
                     // and a second call can only ever answer false -- the mount is in the table by then -- so
                     // nothing was ever sent and every client lookup missed.
                     if (news) {
+                        dev.sablelightoverhaul.lighting.ProfileSync.invalidate(server);
                         for (var player : server.players()) dev.sablelightoverhaul.lighting.ProfileSync.send(player);
                     }
                     if (!LOGGED_MOUNT_NEWS) {

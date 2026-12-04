@@ -12,7 +12,8 @@ SLO 包含可配置的炮口烟雾、扬尘、曳光、爆炸、照明弹和灯�
 
 - [客户端特效 API 与所有权约定](documentation/api/client-effects.md)
 - [更新记录](CHANGELOG.md)
-- 0.1.766 开发中：独服中口径识别改用公共兼容层；普通原生曳光快照最多4096条，超额仅舍弃补绘。
+- 0.1.767 开发中：补齐逐炮配置全表同步预算，以及原生光照/折射的绘制状态恢复。
+- [低优先级维护 TODO](TODO.md)
 - 0.1.764 开发中：新增独立创造标签页“光源与特效（SLO）”，收纳全部模组物品。
 - 冷烟画质实验已停止且未合并，仅保留[归档](https://github.com/TeamGuy10086/sable-light-overhaul/tree/archive/cold-smoke-experiment-20261204)。正式渲染和质量—性能旋钮保持原样。
 
