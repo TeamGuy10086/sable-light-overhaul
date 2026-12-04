@@ -4,6 +4,8 @@
 
 [Experiment and acceptance plan](documentation/experiments/cold-smoke-evolution.md)
 
+[Low-resolution body + full-resolution detail offscreen prototype (not integrated into runtime)](documentation/experiments/cold-smoke-hybrid.md)
+
 **English** | [简体中文](README.zh-CN.md)
 
 Lighting, cannon effects and distant rendering for Create: Big Cannons on Minecraft 1.21.1 / NeoForge.

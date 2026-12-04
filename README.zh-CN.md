@@ -4,6 +4,8 @@
 
 [实验方案与验收边界](documentation/experiments/cold-smoke-evolution.md)
 
+[低分辨率主体＋全分辨率细节离屏实验（未接入运行时）](documentation/experiments/cold-smoke-hybrid.md)
+
 [English](README.md) | **简体中文**
 
 面向 Minecraft 1.21.1 / NeoForge，为 Create: Big Cannons 提供动态光照、火炮特效和远距补绘。
