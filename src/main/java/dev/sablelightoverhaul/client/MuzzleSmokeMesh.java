@@ -179,6 +179,14 @@ public final class MuzzleSmokeMesh {
             u-.8f,u+.8f,v+.8f,v-.8f,red,green,blue,alpha,light,0,0);
     }
 
+    /** One quad, same cached-cold seed/light/alpha contract; V carries quantized interpolated material time. */
+    static void drawEvolvingColdPuff(VertexConsumer out,Camera camera,double x,double y,double z,double xo,double yo,double zo,
+            float partial,float sizeX,float sizeY,float roll,int seed,double seconds,float red,float green,float blue,float alpha,int light,boolean thick){
+        float u=-(64+(seed&63))*4.0f,v=ColdSmokeEvolution.timeBand(seconds,seed,thick);
+        quadShaped(out,camera,x,y,z,xo,yo,zo,partial,sizeX*.8f,sizeY*.8f,roll,
+            u-.8f,u+.8f,v+.8f,v-.8f,red,green,blue,alpha,light,0,0);
+    }
+
     private static float uv0(int seed) {
         return (seed & 63)*4.0F-1.0F;
     }

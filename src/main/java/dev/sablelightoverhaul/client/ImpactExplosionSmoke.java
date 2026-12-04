@@ -844,6 +844,12 @@ public final class ImpactExplosionSmoke extends Particle {
                 int frame = Math.min(15, (int)(Math.sqrt(life) * 16));
                 atlasIndex = frame * 4 + (seed & 3);
             }
+            if(ColdSmokeEvolution.enabled()&&!denseDustColumn&&dustTint==0){
+                MuzzleSmokeMesh.drawEvolvingColdPuff(out,camera,x,y,z,xo,yo,zo,partial,size,size*aspect,
+                    tilt,seed,elapsed/20.0,(tint>>16&255)/255f,(tint>>8&255)/255f,(tint&255)/255f,
+                    opacity*fade,light,ground);
+                return;
+            }
             MuzzleSmokeMesh.drawCachedPuff(out, camera, x, y, z, xo, yo, zo, partial, size, size * aspect,
                 tilt, atlasIndex, denseDustColumn, (tint >> 16 & 255) / 255f, (tint >> 8 & 255) / 255f,
                 (tint & 255) / 255f, opacity * fade, light, true, ground && dustTint == 0);

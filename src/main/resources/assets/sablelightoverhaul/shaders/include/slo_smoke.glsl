@@ -192,6 +192,26 @@ float slo_dust_column_alpha(float base, float maxLife) {
     return (1.0 - clear * clear * clear) * maxLife;
 }
 
+// Experimental cold sequence shares sloTankSmokeAtlas: legacy 64 tiles first, then 4 x 16 frames.
+// RGBA = premultiplied broad shade/2, light visibility, depth moment, optical coverage.
+// No new sampler/FBO or per-particle shader pass. V time band is disjoint from thermal/dust families.
+vec4 slo_cold_evolution(vec2 p,float id,vec4 tint){
+    float quant=floor((p.y-7.0)/4.0);
+    p.y-=8.0+quant*4.0;
+    bool thick=p.y>1.1;if(thick)p.y-=2.0;
+    float frame=clamp(quant/32.0,0.0,15.0),first=floor(frame),second=min(first+1.0,15.0);
+    float variant=mod(id,4.0),a=64.0+variant*16.0+first,b=64.0+variant*16.0+second;
+    vec2 local=clamp(p/.8*.5+.5,0.0,1.0)*128.0+2.0;
+    vec2 dimensions=vec2(textureSize(sloTankSmokeAtlas,0));
+    vec2 ua=(vec2(mod(a,8.0),floor(a/8.0))*132.0+local)/dimensions;
+    vec2 ub=(vec2(mod(b,8.0),floor(b/8.0))*132.0+local)/dimensions;
+    vec4 data=mix(texture(sloTankSmokeAtlas,ua),texture(sloTankSmokeAtlas,ub),fract(frame));
+    float shade=2.0*data.r/max(data.a,1e-5);
+    float alpha=1.0-pow(max(1.0-data.a,1e-5),clamp(tint.a,0.0,1.0));
+    if(thick){float body=smoothstep(.08,.48,alpha);float remaining=1.-alpha;alpha=1.-remaining*mix(1.,remaining*remaining,body);}
+    return vec4(tint.rgb*shade,slo_soft_smoke_alpha(alpha));
+}
+
 // Cold atlas: RGB stores each lobe coverage, A stores composed premultiplied grey/1.2.
 vec4 slo_tank_smoke_cached(vec2 p,float seed,vec4 tint) {
     sloThermalHeat=0.0;
@@ -215,10 +235,11 @@ vec4 slo_tank_smoke_cached(vec2 p,float seed,vec4 tint) {
         float shade = mix(0.61,1.16,dust.r);
         return vec4(tint.rgb*shade,alpha);
     }
+    if(p.y>6.0) return slo_cold_evolution(p,id,tint);
     bool impact=p.y>1.1;
     bool thickCore=impact && p.y<3.0;
     if(impact) p.y-=thickCore?2.0:4.0;
-    vec2 uv=(vec2(mod(id,8.0),floor(id/8.0))*132.0+clamp(p/.8*.5+.5,0.0,1.0)*128.0+2.0)/1056.0;
+    vec2 uv=(vec2(mod(id,8.0),floor(id/8.0))*132.0+clamp(p/.8*.5+.5,0.0,1.0)*128.0+2.0)/vec2(textureSize(sloTankSmokeAtlas,0));
     vec4 data=texture(sloTankSmokeAtlas,uv);
     vec3 layers=clamp(data.rgb,0.0,1.0);
     float base=1.0-(1.0-layers.r)*(1.0-layers.g)*(1.0-layers.b);

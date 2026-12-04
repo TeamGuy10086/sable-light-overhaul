@@ -3,7 +3,7 @@
 - Branch: `experiment/cold-smoke-evolution`
 - Source version: `0.1.764-cold-smoke.exp1`
 - Accepted baseline: `milestone/0.1.763` (commit `c82941f`), frozen deployed JAR `0E011A3A707B6ED32915D713ABFD6B9521F77DB66DF619B9BAF01A2573C3B4B0`.
-- Status: experiment setup and evaluation contract only. No experimental smoke material is active yet. No default migration, automatic deployment or merge to main.
+- Status: first opt-in prototype implemented and compared offscreen. Disabled by default; not visually accepted, deployed or merged to main.
 
 ## Goal
 
@@ -44,3 +44,41 @@ Current SLO cold puffs mostly transform a cached multi-lobe shape. At 1/8, both 
 | Material | milestone baseline vs experimental, same seed/count |
 
 Build manually with `gradlew --offline test jar sourcesJar`. The historical `build` task invokes a local deployment hook; do not use it for unattended experiment builds. Nothing in this experiment authorizes modifying a live instance.
+
+## Exp1 implementation and actual results (2026-12-04)
+
+![Matched 1/8 preview](cold-smoke-exp1-preview.png)
+
+Left: accepted 763. Right: experimental material. Equal seed, particle nodes, size, age, opacity and camera. Both use the actual shared material GLSL and production depth-reduction / depth-aware upsampling shaders, rendered offscreen at 1920×1080 → 240×135. Neutral lighting; **not a full Minecraft/Photon screenshot**. Large shadow pockets and bright shoulders survive the 1/8 pass more clearly. Their aesthetic balance remains for user evaluation.
+
+The new, independently generated material has four density variants with sixteen coherent time frames each. An offline Gaussian-density integration bakes broad self-shadowing into the atlas; runtime interpolates adjacent frames with a slowing age curve. It is still a camera-facing card, not live volumetric integration or view-dependent reconstruction. The fixed-geometry animation advances only the material clock, to separate internal evolution from particle movement.
+
+| Budget / scope | Exp1 |
+| --- | --- |
+| Atlas | 1056×2112 RGBA8; top half preserves the legacy atlas exactly |
+| Base-level atlas memory | 8.508 MiB selected atlas vs 4.254 MiB legacy; +4.254 MiB, excluding mipmaps/driver overhead |
+| Cold-material fetches | Two adjacent frame reads instead of one cached-frame read |
+| New samplers / FBOs / particle quads | None |
+| Initial runtime coverage | Uncoloured non-luminous impact cold puffs; dust columns/tinted dust and other smoke groups keep existing material |
+| Build | 871 tests, zero failures/errors/skips; normal jar and sourcesJar produced |
+| Opt-out regression | New shader + legacy material vs 763: max 1 RGB byte, mean 0.00001688 byte in matched preview |
+| GPU timing | Not established; image comparison is not a performance benchmark |
+
+Activation for a **separate test instance** requires both `-Dslo.coldSmokeEvolution=true` and a matching generated ShaderPack material include. The flag is read at startup. With it absent, the legacy atlas/UVs remain selected. Do not enable the new atlas against an old pack shader. No existing F9 option is repurposed. Existing minimum 1/8 ground/hull smoke resolution and particle budgets remain in force.
+
+Local review delivery: `handoff/cold-smoke-exp1/` contains the JAR, sources, manifest, matched PNGs, fixed-geometry GIF and two-file Photon shader delta with base/target SHA256. This is not an installer. Its shader files were derived read-only from the current Photon/Voxy pack; no live instance was changed. Other ShaderPacks share the canonical material generator but have not received a complete runtime visual matrix.
+
+### Reproduction
+
+Requires Python with NumPy, Pillow, glfw and PyOpenGL, plus an OpenGL 3.3 driver and the Git tag `milestone/0.1.763`. The preview was rendered on an RTX 2060. From the repository root:
+
+```text
+python tools/experiments/bake_cold_evolution.py
+python tools/experiments/render_cold_comparison.py
+python tools/experiments/validate_cold_preview.py
+gradlew --offline test jar sourcesJar
+```
+
+Generated reports and images go to `build/cold-smoke-experiment/`. The portable scene configuration lives in `tools/experiments/cold-scene-config.json`. The tools create a hidden OpenGL context and use source-derived equal scene nodes; they do not launch the user's game. Compare `comparison-763-vs-exp1.png` for full/quarter/eighth resolution, `camera-763-vs-exp1.png` for elevated cameras, and `material-evolution-vs-763.gif` for isolated temporal evolution.
+
+Not yet accepted: full in-game Photon lighting/bloom, moving Sable hull contact, continuous camera ascent/descent with pitch, or fair GPU timings. The offline camera snapshots do not prove those cases. Broad shading does not repair billboard parallax. Main/tag 763 remain the accepted milestone.

@@ -5,7 +5,8 @@ import net.minecraft.resources.ResourceLocation;
 public final class SmokeFlipbook {
  public static final ResourceLocation ATLAS=ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/effect/thermal_smoke.png");
  public static final ResourceLocation TANK_ATLAS=ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/effect/tank_smoke.png");
- public static int tankTexture(){return Minecraft.getInstance().getTextureManager().getTexture(TANK_ATLAS).getId();}
+ private static final ResourceLocation COLD_EVOLUTION=ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/effect/cold_smoke_evolution.png");
+ public static int tankTexture(){return Minecraft.getInstance().getTextureManager().getTexture(ColdSmokeEvolution.enabled()?COLD_EVOLUTION:TANK_ATLAS).getId();}
  private static final ResourceLocation DUST_COLUMN=ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/effect/dust_column_smoke.png");
  public static int dustColumnTexture(){return Minecraft.getInstance().getTextureManager().getTexture(DUST_COLUMN).getId();}
  private static final ResourceLocation MASK=ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/effect/thermal_smoke_mask.png");

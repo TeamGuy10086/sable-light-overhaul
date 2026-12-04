@@ -1,0 +1,11 @@
+{
+  "smokeCount": 28,
+  "smokeTicks": 80,
+  "smokeRadius": 1.4235,
+  "smokeSpread": 2.24,
+  "smokeRise": 1.48,
+  "smokeExpansion": 2.24,
+  "smokeOpacity": 1.0,
+  "smokePushSpeed": 1.287,
+  "smokeFadeStart": 0.72675
+}

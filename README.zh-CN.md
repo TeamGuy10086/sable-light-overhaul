@@ -1,6 +1,6 @@
 # Sable Light Overhaul
 
-> **冷烟实验分支：0.1.764-cold-smoke.exp1。** 当前先建立对照与验收流程，尚未启用新材质。已验收主基线仍为 [milestone/0.1.763](https://github.com/TeamGuy10086/sable-light-overhaul/tree/milestone/0.1.763)。是否合并由最终效果决定。
+> **冷烟实验分支：0.1.764-cold-smoke.exp1。** 已完成首版可选材质与 763 离屏对照；默认关闭，尚未合并或部署。已验收主基线仍为 [milestone/0.1.763](https://github.com/TeamGuy10086/sable-light-overhaul/tree/milestone/0.1.763)。是否合并由最终效果决定。
 
 [实验方案与验收边界](documentation/experiments/cold-smoke-evolution.md)
 
