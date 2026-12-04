@@ -49,7 +49,7 @@ public final class TracerFeed {
   if(event.getLevel().isClientSide)return;
   Entity entity=event.getEntity();
   if(entity instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile
-    ||ClientHooks.shellType(entity)){shells.add(entity);HostileShellFeed.join(entity);}
+    ||dev.sablelightoverhaul.compat.MediumCannonCompat.shellType(entity)){shells.add(entity);HostileShellFeed.join(entity);}
  }
  @SubscribeEvent public static void leave(EntityLeaveLevelEvent event){
   // Deliberately not removed here. Sable re-parents a shell between the outer level and a sub-level, and
@@ -108,7 +108,7 @@ public final class TracerFeed {
    // `hasTracer()` reports false for it, so without this test it would sit in the set being counted as
    // "without a tracer" for twenty seconds and, worse, be fed if the flag ever flickered back.
    boolean landed=entity instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile big
-     ?big.isInGround():ClientHooks.inGround(entity);
+     ?big.isInGround():dev.sablelightoverhaul.compat.MediumCannonCompat.inGround(entity);
    if(landed){
     it.remove(); dropped++;
     if(removed==null)removed=entity.getClass().getSimpleName()+" landed";
@@ -116,7 +116,7 @@ public final class TracerFeed {
    }
    if(HealthbarServerBridge.owns(level,entity.getUUID()))continue;
    boolean tracer=entity instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile big
-     ?big.hasTracer():ClientHooks.tracer(entity);
+     ?big.hasTracer():dev.sablelightoverhaul.compat.MediumCannonCompat.tracer(entity);
    if(!tracer){
     untraced++;
     if(refused==null)refused=entity.getClass().getName()+(entity instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile big2

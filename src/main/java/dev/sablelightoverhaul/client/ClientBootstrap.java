@@ -13,13 +13,8 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 @Mod(value = SableLightOverhaul.ID, dist = Dist.CLIENT)
 public final class ClientBootstrap {
     public ClientBootstrap(IEventBus bus, ModContainer container) {
-// The server-side half asks these three questions and must not name a client class to do it. Installed here,
-// once, on the only side where the answers exist.
-dev.sablelightoverhaul.ClientHooks.install(
-        HeldLights::number,
-        MediumCannonTrails::shellType,
-        MediumCannonTrails::inGround,
-        MediumCannonTrails::tracer);
+        // Only held-light settings require a physical client; projectile queries are common-side.
+        dev.sablelightoverhaul.ClientHooks.install(HeldLights::number);
         // Before the file is read: the owner's tuned values live under section names that have since moved,
         // and NeoForge has no way to rename one, so a rename would otherwise read as "your value vanished".
         dev.sablelightoverhaul.ConfigMigration.migrateFile("sablelightoverhaul-client.toml");

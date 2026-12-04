@@ -12,6 +12,7 @@ This milestone consolidates the public plasma-beam lifecycle, independent missil
 
 - [Client effects API and ownership](documentation/api/client-effects.md)
 - [Changelog](CHANGELOG.md)
+- 0.1.765 in development: dedicated-server medium-shell detection uses a common optional adapter, independent of client initialization.
 - 0.1.764 in development: a dedicated Sable Light Overhaul creative tab contains every registered mod item.
 - Cold-smoke quality experiments were stopped without merging; only the [archive](https://github.com/TeamGuy10086/sable-light-overhaul/tree/archive/cold-smoke-experiment-20261204) remains. Accepted rendering and quality/performance controls are unchanged.
 
