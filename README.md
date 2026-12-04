@@ -1,6 +1,6 @@
 # Sable Light Overhaul
 
-> **Cold-smoke experimental branch: 0.1.764-cold-smoke.exp1.** The first opt-in material prototype and matched offscreen 763 comparisons are ready; it remains disabled by default and has not been merged or deployed. The accepted main baseline remains [milestone/0.1.763](https://github.com/TeamGuy10086/sable-light-overhaul/tree/milestone/0.1.763). Final visual evaluation determines whether it is merged.
+> **Cold-smoke experimental branch: 0.1.764-cold-smoke.exp2.** The first opt-in material prototype and matched offscreen 763 comparisons are ready; it remains disabled by default and has not been merged or deployed. The accepted main baseline remains [milestone/0.1.763](https://github.com/TeamGuy10086/sable-light-overhaul/tree/milestone/0.1.763). Final visual evaluation determines whether it is merged.
 
 [Experiment and acceptance plan](documentation/experiments/cold-smoke-evolution.md)
 

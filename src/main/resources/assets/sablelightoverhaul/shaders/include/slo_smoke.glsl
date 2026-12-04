@@ -199,6 +199,8 @@ vec4 slo_cold_evolution(vec2 p,float id,vec4 tint){
     float quant=floor((p.y-7.0)/4.0);
     p.y-=8.0+quant*4.0;
     bool thick=p.y>1.1;if(thick)p.y-=2.0;
+    // Reject zero-opacity particles and unsupported card pixels before either atlas read.
+    if(tint.a<=0.0 || any(greaterThanEqual(abs(p),vec2(.8)))) discard;
     float frame=clamp(quant/32.0,0.0,15.0),first=floor(frame),second=min(first+1.0,15.0);
     float variant=mod(id,4.0),a=64.0+variant*16.0+first,b=64.0+variant*16.0+second;
     vec2 local=clamp(p/.8*.5+.5,0.0,1.0)*128.0+2.0;
@@ -206,10 +208,13 @@ vec4 slo_cold_evolution(vec2 p,float id,vec4 tint){
     vec2 ua=(vec2(mod(a,8.0),floor(a/8.0))*132.0+local)/dimensions;
     vec2 ub=(vec2(mod(b,8.0),floor(b/8.0))*132.0+local)/dimensions;
     vec4 data=mix(texture(sloTankSmokeAtlas,ua),texture(sloTankSmokeAtlas,ub),fract(frame));
-    float shade=2.0*data.r/max(data.a,1e-5);
     float alpha=1.0-pow(max(1.0-data.a,1e-5),clamp(tint.a,0.0,1.0));
     if(thick){float body=smoothstep(.08,.48,alpha);float remaining=1.-alpha;alpha=1.-remaining*mix(1.,remaining*remaining,body);}
-    return vec4(tint.rgb*shade,slo_soft_smoke_alpha(alpha));
+    // Apply the existing optional soft-edge cutoff before shade recovery / colour work.
+    // Do not threshold tint.a: optical density can remain visible even with a small exponent.
+    alpha=slo_soft_smoke_alpha(alpha);
+    float shade=2.0*data.r/max(data.a,1e-5);
+    return vec4(tint.rgb*shade,alpha);
 }
 
 // Cold atlas: RGB stores each lobe coverage, A stores composed premultiplied grey/1.2.

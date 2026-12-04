@@ -70,6 +70,9 @@ def nodes(age,power=20):
   radial=-.74*np.expm1(-3*CFG['smokePushSpeed']*age)-.26*np.expm1(-.65*CFG['smokePushSpeed']*age);rise=-np.expm1(-.98*max(0,age-.12))
   pos=axis*(birth+distance*radial)+np.array([0,y+lift*rise,0]);size=radius*(1+CFG['smokeExpansion']*(1-(1-p)**2))*.8
   t=np.clip((p-CFG['smokeFadeStart'])/(1-CFG['smokeFadeStart']),0,1);alpha=CFG['smokeOpacity']*(1-t*t*(3-2*t))
+  # Integrated signed roll, same slowing time law as ImpactExplosionSmoke.render().
+  spin=(.12+.14*((seed*37%64)/63))*(-1 if seed&1 else 1)
+  roll+=spin*-math.expm1(-1.05*p)*life/(1.05*20)
   result.append((pos,size,.88,seed,roll,alpha))
  return result
 
@@ -96,25 +99,27 @@ class Renderer:
    pix=np.array(Image.open(ASSET/'textures/effect'/name).convert('RGBA'),np.float32)/255;self.textures.append(self.context.texture(pix,0))
   self.reduce=program(SCREEN,(ASSET/'shaders/experimental/smoke_reduce.fsh').read_text());self.compose=program(SCREEN,(ASSET/'shaders/experimental/smoke_upsample.fsh').read_text())
   self.records=[]
- def render(self,experimental,age,elevation,divisor,power=20,frozen_geometry_age=None,new_shader_legacy=False):
-  bg,depth,_=background(elevation);data=nodes(age if frozen_geometry_age is None else frozen_geometry_age,power);full=Target(W,H,bg,depth);low=Target((W+divisor-1)//divisor,(H+divisor-1)//divisor)
+ def render(self,experimental,age,elevation,divisor,power=20,frozen_geometry_age=None,new_shader_legacy=False,edge_cull=True,opacity_scale=1.):
+  bg,depth,_=background(elevation);data=nodes(age if frozen_geometry_age is None else frozen_geometry_age,power);data=[(*n[:-1],n[-1]*opacity_scale) for n in data];full=Target(W,H,bg,depth);low=Target((W+divisor-1)//divisor,(H+divisor-1)//divisor)
   low.use();glClearDepth(1);glDepthMask(GL_TRUE);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT)
   glUseProgram(self.reduce);uniform(self.reduce,'sourceDepth',6);uniform(self.reduce,'factor',divisor);bind(6,full.depth);glBindVertexArray(self.context.vao);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_ALWAYS);glDisable(GL_BLEND);glDrawArrays(GL_TRIANGLES,0,3)
   glClear(GL_COLOR_BUFFER_BIT);glDepthFunc(GL_LEQUAL);glDepthMask(GL_FALSE);glEnable(GL_BLEND);glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA)
   prog=self.programs[1 if new_shader_legacy else int(experimental)];glUseProgram(prog);bind(0,self.textures[int(experimental)])
   for n in ['sloTankSmokeAtlas','sloSmokeAtlas','sloDustColumnAtlas','sloSmokeMask']:uniform(prog,n,0)
-  uniform(prog,'sloSmokeEdgeCull',1);uniform(prog,'sloSmokeEdgeThreshold',.016);uniform(prog,'sloSmokeOptions',(1.,0.,1.,1.))
+  uniform(prog,'sloSmokeEdgeCull',int(edge_cull));uniform(prog,'sloSmokeEdgeThreshold',.016);uniform(prog,'sloSmokeOptions',(1.,0.,1.,1.))
   verts,vp=vertices(data,age,elevation,experimental);glUniformMatrix4fv(glGetUniformLocation(prog,'vp'),1,GL_TRUE,vp.astype(np.float32))
   glBindVertexArray(self.vao);glBindBuffer(GL_ARRAY_BUFFER,self.vbo);glBufferData(GL_ARRAY_BUFFER,verts.nbytes,verts,GL_STREAM_DRAW)
   for loc,size,offset in [(0,3,0),(1,2,12),(2,1,20),(3,4,24)]:glEnableVertexAttribArray(loc);glVertexAttribPointer(loc,size,GL_FLOAT,GL_FALSE,40,ctypes.c_void_p(offset))
-  glDrawArrays(GL_TRIANGLES,0,len(verts))
+  query=glGenQueries(1);glBeginQuery(GL_SAMPLES_PASSED,int(query[0]))
+  glDrawArrays(GL_TRIANGLES,0,len(verts));glEndQuery(GL_SAMPLES_PASSED)
+  surviving=int(glGetQueryObjectuiv(int(query[0]),GL_QUERY_RESULT));glDeleteQueries(1,query)
   # Same production bilateral depth-aware upsample, onto the exact same full-size scene.
   full.use();glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,0,0);glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA)
   glUseProgram(self.compose);bind(0,low.colour);bind(1,low.depth);bind(2,full.depth);bind(3,low.colour)
   for n,u in [('smokeTex',0),('lowDepth',1),('sceneDepth',2),('coverageTex',3)]:uniform(self.compose,n,u)
   uniform(self.compose,'skipEmpty',1);glBindVertexArray(self.context.vao);glDrawArrays(GL_TRIANGLES,0,3)
   pixels=np.flipud(full.pixels())[:,:,:3];img=Image.fromarray(np.uint8(np.clip(pixels,0,1)*255+.5));full.close();low.close()
-  self.records.append({'experimental':experimental,'age':age,'elevation':elevation,'divisor':divisor,'puffs':len(data),'vertices':len(verts),'material_draws':1,'new_samplers':0})
+  self.records.append({'experimental':experimental,'age':age,'elevation':elevation,'divisor':divisor,'puffs':len(data),'vertices':len(verts),'material_draws':1,'new_samplers':0,'surviving_fragment_samples':surviving,'edge_cull':edge_cull,'opacity_scale':opacity_scale})
   return img
  def close(self):self.context.close()
 
@@ -154,6 +159,6 @@ def main():
    im=renderer.render(exp,age,25,8);im.save(OUT/f'{"exp1" if exp else "763"}-t{age}-side-div8.png');board.paste(im.resize((816,459),Image.Resampling.LANCZOS),(32+880*col,110+row*520))
    text(board,(44+880*col,120+row*520),f'{"实验" if exp else "763"} / t={age:g}s',23,b=True)
  board.save(OUT/'time-763-vs-exp1.png')
- renderer.close();report={'renderer':renderer.context.renderer,'viewport':[W,H],'baseline':'milestone/0.1.763','experiment':'0.1.764-cold-smoke.exp1','seed':524,'power':20,'source_shader_hashes':[hashlib.sha256(s.encode()).hexdigest() for s in renderer.sources],'records':renderer.records,'method':'Actual shared GLSL shaders, same world nodes, actual production depth-reduce and bilateral-upsample shaders in offscreen OpenGL. Not Minecraft/Photon screenshot or a performance benchmark.','omitted':['world GI/Photon tone map and bloom','fire, dust columns, sparks','full real-world particle sorting and moving hull scene'],'counts_unchanged':True}
+ renderer.close();report={'renderer':renderer.context.renderer,'viewport':[W,H],'baseline':'milestone/0.1.763','experiment':'0.1.764-cold-smoke.exp2','seed':524,'power':20,'source_shader_hashes':[hashlib.sha256(s.encode()).hexdigest() for s in renderer.sources],'records':renderer.records,'method':'Actual shared GLSL shaders, same world nodes, actual production depth-reduce and bilateral-upsample shaders in offscreen OpenGL. Not Minecraft/Photon screenshot or a performance benchmark.','omitted':['world GI/Photon tone map and bloom','fire, dust columns, sparks','full real-world particle sorting and moving hull scene'],'counts_unchanged':True}
  (OUT/'render-report.json').write_text(json.dumps(report,indent=2));print(OUT/'comparison-763-vs-exp1.png')
 if __name__=='__main__':main()

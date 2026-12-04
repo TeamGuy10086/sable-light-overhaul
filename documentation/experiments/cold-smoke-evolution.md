@@ -1,7 +1,7 @@
 # 冷烟演化实验 / Cold smoke evolution
 
 - Branch: `experiment/cold-smoke-evolution`
-- Source version: `0.1.764-cold-smoke.exp1`
+- Source version: `0.1.764-cold-smoke.exp2`
 - Accepted baseline: `milestone/0.1.763` (commit `c82941f`), frozen deployed JAR `0E011A3A707B6ED32915D713ABFD6B9521F77DB66DF619B9BAF01A2573C3B4B0`.
 - Status: first opt-in prototype implemented and compared offscreen. Disabled by default; not visually accepted, deployed or merged to main.
 
@@ -82,3 +82,19 @@ gradlew --offline test jar sourcesJar
 Generated reports and images go to `build/cold-smoke-experiment/`. The portable scene configuration lives in `tools/experiments/cold-scene-config.json`. The tools create a hidden OpenGL context and use source-derived equal scene nodes; they do not launch the user's game. Compare `comparison-763-vs-exp1.png` for full/quarter/eighth resolution, `camera-763-vs-exp1.png` for elevated cameras, and `material-evolution-vs-763.gif` for isolated temporal evolution.
 
 Not yet accepted: full in-game Photon lighting/bloom, moving Sable hull contact, continuous camera ascent/descent with pitch, or fair GPU timings. The offline camera snapshots do not prove those cases. Broad shading does not repair billboard parallax. Main/tag 763 remain the accepted milestone.
+
+## Exp2: full main-cold lifecycle and alpha early-out
+
+![Matched main-cold lifecycle frame](cold-smoke-exp2-preview.png)
+
+The new `render_cold_geometry.py` advances the shared main-cold nodes from 0 to 5.25 seconds: radial shove handing off to drift, lift, expansion, integrated slowing signed roll, lifetime opacity, and retirement. It does not freeze geometry as the exp1 material-only GIF did. The 763 and experimental columns use the same deterministic nodes and opacity envelopes. This is a source-derived offline reconstruction, not a captured Minecraft simulation; wind, hot fireballs/emitted stems, dust columns and Sable hull interaction are omitted.
+
+A second animation holds smoke age at two seconds and continuously changes camera elevation/pitch from 25° to 88.5° and back. The quads follow the changing camera, exercising the actual billboard geometry and depth-tested ground plane. It does not implement multi-view volumetric reconstruction.
+
+Experimental shader early-outs now reject zero opacity and coordinates outside the supported card before fetching either atlas frame. After fetching density and evaluating the existing thick-core rule, the optional soft-edge threshold is applied **before** shade recovery and RGB work. The threshold remains the existing configurable value (preview 0.016), with its existing smooth transition; disabling soft-edge culling still works. We deliberately do not compare raw particle opacity against that cutoff: optical coverage is nonlinear, and such a shortcut could abruptly delete still-visible dense puffs.
+
+The offscreen test uses real OpenGL passed-sample queries to check edge-cull on/off and zero-opacity rendering, and checks that the final expired frame equals the zero-smoke background. Passed samples include overlapping cards; they are neither unique screen pixels nor a measurement of shader instructions or milliseconds saved. Density-based rejection still needs its two atlas reads. No new sampler, render target, particles or collision simulation was introduced.
+
+Reproduce: `python tools/experiments/render_cold_geometry.py`. Outputs: `geometry-evolution-vs-763.gif`, `geometry-evolution-vs-763.png`, `camera-motion-vs-763.gif`, `alpha-early-out-comparison.png`, and `geometry-report.json` under `build/cold-smoke-experiment/`. Exp2 remains default-off and is not deployed or merged.
+
+Exp2 validation: 871 Java tests passed; opt-out regression remains at most one RGB byte. At two seconds / 1/8, passed samples were 26,402 with edge culling disabled vs 23,430 enabled; zero-opacity samples were zero. The final expired image matched the empty scene exactly. The experimental cloud remains visually thicker late in its fade than 763. These numbers are not GPU time measurements.
