@@ -22,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
  * into 16 bits and silently clamped everything beyond ±8 blocks.
  */
 public record ShellTrackPayload(ResourceLocation dimension, List<Shell> shells) implements CustomPacketPayload {
+    public static final int LIMIT = 4096;
     /** One shell. {@code x,y,z} is where it is; {@code px,py,pz} where it was one tick ago; {@code m} its velocity. */
     public record Shell(int id,
                         double x, double y, double z,
@@ -34,8 +35,10 @@ public record ShellTrackPayload(ResourceLocation dimension, List<Shell> shells) 
     public static final StreamCodec<RegistryFriendlyByteBuf, ShellTrackPayload> CODEC = StreamCodec.of(
         (buf, value) -> {
             buf.writeResourceLocation(value.dimension);
-            buf.writeVarInt(value.shells.size());
-            for (Shell s : value.shells) {
+            int count = Math.min(value.shells.size(), LIMIT);
+            buf.writeVarInt(count);
+            for (int i = 0; i < count; i++) {
+                Shell s = value.shells.get(i);
                 buf.writeVarInt(s.id());
                 buf.writeDouble(s.x()); buf.writeDouble(s.y()); buf.writeDouble(s.z());
                 buf.writeDouble(s.px()); buf.writeDouble(s.py()); buf.writeDouble(s.pz());
@@ -45,7 +48,8 @@ public record ShellTrackPayload(ResourceLocation dimension, List<Shell> shells) 
         },
         buf -> {
             ResourceLocation dimension = buf.readResourceLocation();
-            int count = Math.min(buf.readVarInt(), 4096);
+            int count = buf.readVarInt();
+            if (count < 0 || count > LIMIT) throw new IllegalArgumentException("Invalid shell track count: " + count);
             List<Shell> shells = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 shells.add(new Shell(buf.readVarInt(),

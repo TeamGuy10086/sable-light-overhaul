@@ -182,6 +182,7 @@ public final class TracerFeed {
       host.current().x,host.current().y,host.current().z,
       host.previous().x,host.previous().y,host.previous().z,
       host.motion().x,host.motion().y,host.motion().z,carrier));
+    if(track.size()>=ShellTrackPayload.LIMIT)break;
    }
    if(track.isEmpty())continue;
    lastFed+=track.size();
