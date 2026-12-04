@@ -1,5 +1,9 @@
 # Sable Light Overhaul
 
+> **冷烟实验分支：0.1.764-cold-smoke.exp1。** 当前先建立对照与验收流程，尚未启用新材质。已验收主基线仍为 [milestone/0.1.763](https://github.com/TeamGuy10086/sable-light-overhaul/tree/milestone/0.1.763)。是否合并由最终效果决定。
+
+[实验方案与验收边界](documentation/experiments/cold-smoke-evolution.md)
+
 [English](README.md) | **简体中文**
 
 面向 Minecraft 1.21.1 / NeoForge，为 Create: Big Cannons 提供动态光照、火炮特效和远距补绘。

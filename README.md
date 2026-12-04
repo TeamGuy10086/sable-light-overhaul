@@ -1,5 +1,9 @@
 # Sable Light Overhaul
 
+> **Cold-smoke experimental branch: 0.1.764-cold-smoke.exp1.** This checkpoint establishes the comparison and acceptance plan; no new material is active yet. The accepted main baseline remains [milestone/0.1.763](https://github.com/TeamGuy10086/sable-light-overhaul/tree/milestone/0.1.763). Final visual evaluation determines whether it is merged.
+
+[Experiment and acceptance plan](documentation/experiments/cold-smoke-evolution.md)
+
 **English** | [简体中文](README.zh-CN.md)
 
 Lighting, cannon effects and distant rendering for Create: Big Cannons on Minecraft 1.21.1 / NeoForge.
