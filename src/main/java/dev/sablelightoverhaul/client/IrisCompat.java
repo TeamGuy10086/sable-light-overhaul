@@ -16,7 +16,11 @@ public final class IrisCompat {
     private static Method isShaderPackInUse;
     private static Method getCurrentPack;
     private static Object lastPack;
+    private static boolean thermalDirect;
+    private static boolean thermalForward;
     private static PackBridge packBridge = PackBridge.NONE;
+    private static boolean isolatedParticles;
+    private static Method effectParticleShader;
 
     private enum PackBridge { NONE, PHOTON, COMPLEMENTARY, MELLOW }
 
@@ -46,21 +50,40 @@ public final class IrisCompat {
     public static boolean premultipliedParticles() {
         return bridge() == PackBridge.PHOTON;
     }
+    public static boolean thermalDirectPack(){return bridge()!=PackBridge.NONE&&thermalDirect;}
+
+    public static boolean thermalForwardPack(){return bridge()!=PackBridge.NONE&&thermalDirect&&thermalForward;}
 
     public static boolean smokeResolutionPack() { return bridge() != PackBridge.NONE; }
 
+    /** New Sundial adapter: only the SLO-owned layer uses its separate forward MRT program. */
+    public static boolean isolatedParticleBridge(){bridge();return shaderPackInUse()&&isolatedParticles;}
+    public static net.minecraft.client.renderer.ShaderInstance effectParticleShader(){
+        if(isolatedParticleBridge())try{
+            if(effectParticleShader==null)effectParticleShader=Class.forName("net.irisshaders.iris.pipeline.programs.ShaderAccess").getMethod("getParticleTranslucentShader");
+            Object shader=effectParticleShader.invoke(null);
+            if(shader instanceof net.minecraft.client.renderer.ShaderInstance found)return found;
+        }catch(ReflectiveOperationException ex){throw new IllegalStateException("Sundial isolated particle bridge unavailable",ex);}
+        return net.minecraft.client.renderer.GameRenderer.getParticleShader();
+    }
+
     /** Read Iris' parsed options, so a renamed archive and a pack reload both work. */
     private static PackBridge bridge() {
-        if (!shaderPackInUse() || getCurrentPack == null) return PackBridge.NONE;
+        if (!shaderPackInUse() || getCurrentPack == null) {isolatedParticles=false;lastPack=null;return PackBridge.NONE;}
         try {
             Object pack = ((java.util.Optional<?>) getCurrentPack.invoke(null)).orElse(null);
             if (pack == lastPack) return packBridge;
             lastPack = pack;
             packBridge = PackBridge.NONE;
+            thermalDirect=false;thermalForward=false;
+            isolatedParticles=false;
             if (pack == null) return packBridge;
             Object options = pack.getClass().getMethod("getShaderPackOptions").invoke(pack);
             Object set = options.getClass().getMethod("getOptionSet").invoke(options);
             var flags = (java.util.Map<?, ?>) set.getClass().getMethod("getBooleanOptions").invoke(set);
+            thermalDirect=flags.containsKey("SLO_THERMAL_DIRECT");
+            thermalForward=flags.containsKey("SLO_THERMAL_FORWARD");
+            isolatedParticles=flags.containsKey("SLO_ISOLATED_PARTICLES");
             if (flags.containsKey("SLO_COMPLEMENTARY_BRIDGE")) {
                 packBridge = PackBridge.COMPLEMENTARY;
             } else if (flags.containsKey("SLO_MELLOW_BRIDGE")) {

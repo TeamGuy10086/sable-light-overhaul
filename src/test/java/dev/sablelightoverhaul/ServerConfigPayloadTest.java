@@ -31,7 +31,7 @@ class ServerConfigPayloadTest {
     @Test
     void serverCatalogueIsComplete() {
         var entries = ServerConfigService.snapshot();
-        org.junit.jupiter.api.Assertions.assertEquals(178, entries.size());
+        org.junit.jupiter.api.Assertions.assertEquals(180, entries.size());
         for (var entry : entries) {
             org.junit.jupiter.api.Assertions.assertNotNull(entry.value(), entry.spec().key() + " has no value");
             org.junit.jupiter.api.Assertions.assertFalse(entry.spec().label().isBlank());

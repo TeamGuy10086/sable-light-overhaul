@@ -151,6 +151,23 @@ class AcceptedDefaultsTest {
             expected.put("projectileStreak.persistenceTicks",3.0);expected.put("projectileStreak.maxLength",48.0);
             expected.put("projectileStreak.color",0xFFE3AC);expected.put("projectileStreak.maxProjectiles",1024);
         }else{expected.put("farContacts.enabled",false);expected.remove("voxy.saveChunks");expected.remove("voxy.saveIntervalTicks");expected.put("flakCone.range",24.0);expected.put("flakCone.damageScale",1.0);}
+        if (side.equals("client")) {
+            expected.put("weatherEvents.meteorShower.speed", 1.0);
+            expected.put("weatherEvents.meteorShower.brightness", 1.0);
+            expected.put("weatherEvents.meteorShower.rain.speed", 1.0);
+            expected.put("weatherEvents.meteorShower.rain.height", 4096);
+            expected.put("weatherEvents.meteorShower.rain.density", 1.0);
+            expected.put("weatherEvents.meteorShower.rain.length", 1.0);
+            expected.put("weatherEvents.meteorShower.rain.width", 1.0);
+            expected.put("weatherEvents.meteorShower.comet.heightScale", 1.0);
+            expected.put("weatherEvents.meteorShower.comet.trail", 1.0);
+            expected.put("weatherEvents.meteorShower.comet.fragmentTrail", 1.0);
+        }
+        if (side.equals("server")) {
+            expected.put("weatherEvents.meteorShower.natural.nightChance", 5.0);
+            expected.put("weatherEvents.meteorShower.natural.cometChance", 100.0);
+            expected.put("farEntities.debug", false);
+        }
         var generated=CommentedConfig.inMemory();spec.correct(generated);
         assertTrue(spec.isCorrect(generated));
         var keys = flatten(generated,"").keySet();

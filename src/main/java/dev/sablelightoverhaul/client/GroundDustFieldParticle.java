@@ -29,6 +29,7 @@ final class GroundDustFieldParticle extends TextureSheetParticle {
     @Override public void tick(){}
     @Override public ParticleRenderType getRenderType(){return MuzzleParticleLayer.TYPE;}
     @Override public void render(VertexConsumer out,Camera camera,float partial){
+        if(ThermalVision.enabled())return;
         if(epoch!=ClientFlashes.visualEpoch()||!ClientFlashes.effectsEnabled())return;
         boolean debug=MuzzleClientConfig.GROUND_FIELD_DEBUG.get();
         if(!debug && SmokeResolution.capture(this,8))return;

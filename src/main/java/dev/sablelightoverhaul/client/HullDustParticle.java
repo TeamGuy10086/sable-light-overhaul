@@ -71,6 +71,7 @@ final class HullDustParticle extends TextureSheetParticle {
     }
     @Override public ParticleRenderType getRenderType(){return MuzzleParticleLayer.TYPE;}
     @Override public void render(VertexConsumer out,Camera camera,float partial){
+        if(ThermalVision.enabled())return;
         if(!HullDustDebug.capture() && SmokeResolution.capture(this,8))return;
         if(!HullDustDebug.capture()){renderDust(out,camera,partial);return;}
         var capture=new HullDustDebug.Capture(out,camera.getPosition());renderDust(capture,camera,partial);

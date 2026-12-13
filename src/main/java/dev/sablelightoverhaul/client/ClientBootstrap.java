@@ -13,6 +13,11 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 @Mod(value = SableLightOverhaul.ID, dist = Dist.CLIENT)
 public final class ClientBootstrap {
     public ClientBootstrap(IEventBus bus, ModContainer container) {
+        SableLightOverhaul.thermalToggle = ThermalVision::toggleWithMessage;
+        bus.addListener(ThermalVision::registerShaders);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ThermalVision::renderHeat);
+        // Final presentation runs after the main world call, outside cached HUD rendering.
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ThermalVision::tick);
         // Only held-light settings require a physical client; projectile queries are common-side.
         dev.sablelightoverhaul.ClientHooks.install(HeldLights::number);
         // Before the file is read: the owner's tuned values live under section names that have since moved,
@@ -57,6 +62,8 @@ public final class ClientBootstrap {
         // The shockwave is the same split: the server measured the explosion, the client draws it.
         SableLightOverhaul.shockwaveReceiver = Shockwave::receive;
         SableLightOverhaul.blastPreviewReceiver = ImpactExplosionSmoke::receivePreview;
+        SableLightOverhaul.scaledFireballReceiver = ImpactExplosionSmoke::receiveScaled;
+        SableLightOverhaul.styledImpactReceiver = ImpactExplosionSmoke::receiveStyled;
         SableLightOverhaul.blastApproachReceiver = DebugMissileApproach::receive;
         SableLightOverhaul.interceptionReceiver = ImpactExplosionSmoke::receiveInterception;
         SableLightOverhaul.sizedInterceptionReceiver = payload ->
@@ -116,10 +123,6 @@ public final class ClientBootstrap {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(SubLevelFarEntities::onRenderLevelStage);
         // The trail cannot tell "no positions arrived" from "no frames drawn" on its own, so it gets a
         // command that lays a trail through its own code and nothing else.
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(TrailDebugCommand::register);
-        // The smoke material contract is testable on its own: /slosmoke switches one candidate at a
-        // time (depth write, blend, one lobe) so a screenshot can be attributed to exactly one of them.
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(SmokeDebugCommand::register);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(SmokeBenchmark::onFrame);
         // F9 and the mod-list button open the same configuration manager.
         bus.addListener(dev.sablelightoverhaul.client.ui.ConfigKey::register);

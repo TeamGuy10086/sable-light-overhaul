@@ -11,7 +11,7 @@ def main():
     parser.add_argument("payloads", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--release", default="0.3.4")
-    parser.add_argument("--family", action="append", choices=("Photon", "Complementary", "Mellow", "Complementary-Reimagined-Euphoria"),
+    parser.add_argument("--family", action="append", choices=("Photon", "Complementary", "Mellow", "Sundial", "Complementary-Euphoria", "Complementary-Reimagined-Euphoria"),
                         help="Build only the selected family. May be supplied more than once.")
     args = parser.parse_args()
     tools = Path(__file__).resolve().parent

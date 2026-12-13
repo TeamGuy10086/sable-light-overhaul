@@ -34,6 +34,7 @@ public final class SmokeDebugCommand {
 
     @SubscribeEvent
     public static void register(RegisterClientCommandsEvent event) {
+        if (!Boolean.getBoolean("slo.enableTestControls")) return;
         var root = Commands.literal("slosmoke").executes(context -> {
             report(context.getSource());
             return 1;

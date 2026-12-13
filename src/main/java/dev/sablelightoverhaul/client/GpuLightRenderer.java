@@ -82,6 +82,7 @@ public final class GpuLightRenderer {
     private GpuLightRenderer() {}
 
     public static void registerShader(RegisterShadersEvent event) {
+        LightTileTexture.retry();
         try {
             event.registerShader(
                 new ShaderInstance(event.getResourceProvider(), SableLightOverhaul.ID + ":slo_gpu_light", DefaultVertexFormat.POSITION),
@@ -995,26 +996,11 @@ public final class GpuLightRenderer {
     }
 
     private static boolean uploadTiles(List<ScreenQuad> quads, int width, int height) {
+        if (!LightTileTexture.validGrid(width,height)) return false;
         tileCoverage(quads, width, height);
-        if (tileTexture == 0) {
-            tileTexture = GlStateManager._genTexture();
-            GlStateManager._bindTexture(tileTexture);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL30.GL_CLAMP_TO_EDGE);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL30.GL_CLAMP_TO_EDGE);
-        } else {
-            GlStateManager._bindTexture(tileTexture);
-        }
-        if (tileTextureWidth != tilesX || tileTextureHeight != tilesY) {
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_R32UI, tilesX, tilesY, 0,
-                    GL30.GL_RED_INTEGER, GL11.GL_UNSIGNED_INT, (java.nio.IntBuffer) null);
-            tileTextureWidth = tilesX;
-            tileTextureHeight = tilesY;
-        }
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, tilesX, tilesY,
-                GL30.GL_RED_INTEGER, GL11.GL_UNSIGNED_INT, tileMasks);
-        GlStateManager._bindTexture(0);
+        int uploaded=LightTileTexture.upload(tileTexture,tilesX,tilesY,tileMasks);
+        if(uploaded==0)return false;
+        tileTexture=uploaded;tileTextureWidth=tilesX;tileTextureHeight=tilesY;
         return true;
     }
     /** NDC x or y to a tile index, clamped to the grid. */

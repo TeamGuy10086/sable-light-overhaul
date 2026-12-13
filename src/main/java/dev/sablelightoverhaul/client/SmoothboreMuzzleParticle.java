@@ -63,6 +63,7 @@ final class SmoothboreMuzzleParticle extends TextureSheetParticle {
         float size=(float)(diameter*(core?.68:.25*sizeBias*SmoothboreMuzzleModel.growth(seconds)));
         alpha=opacity;quadSize=size;float rotation=oRoll+(roll-oRoll)*partial;
         boolean hot=seconds<settings.hot();
+        if(ThermalVision.enabled() && !hot)return;
         if(!MuzzleParticleLayer.ribbonReady()){
             rCol=hot?1:.78f;gCol=hot?.78f:.79f;bCol=hot?.4f:.8f;
             super.render(out,camera,partial);return;

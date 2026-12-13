@@ -218,6 +218,7 @@ public final class BigSmokeParticle extends TextureSheetParticle implements Trac
  @Override public float getQuadSize(float partial){return benchmarkSize>0?benchmarkSize:(float)(radius*dev.sablelightoverhaul.BigSmokeBirthModel.growth((age+birthTick+partial)/20.0,expansion,cold,coldSize));}
  @Override public ParticleRenderType getRenderType(){return MuzzleParticleLayer.TYPE;}
  @Override public void render(com.mojang.blaze3d.vertex.VertexConsumer out,net.minecraft.client.Camera camera,float partial){
+        if (ThermalVision.enabled() && slo$heat() <= 0) return;
   if(SmokeResolution.capture(this))return;
   if(benchmarkIndex>=0){
    if(!SmokeBenchmark.drawPuff(benchmarkIndex))return;

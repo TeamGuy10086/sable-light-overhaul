@@ -6,6 +6,8 @@
 #moj_import <sablelightoverhaul:slo_native_depth.glsl>
 
 uniform sampler2D Sampler0;
+uniform int sloThermalMode;
+uniform float sloThermalGain;uniform float sloThermalBias;
 
 uniform vec4 ColorModulator;
 uniform float FogStart;
@@ -37,7 +39,8 @@ void main() {
         }
     }
     vec4 color;
-    if (sloGas == 1) color = slo_gas_volume(sloGasPos,sloGasParams,vertexColor.a,sloViewPos,sceneDistance)*ColorModulator;
+    if(sloGas==5)color=vertexColor;
+    else if (sloGas == 1) color = slo_gas_volume(sloGasPos,sloGasParams,vertexColor.a,sloViewPos,sceneDistance)*ColorModulator;
     else if(sloGas==2) {
         color=slo_smoke_tinted(sloGasPos.xy,round(sloGasPos.z),vertexColor)*ColorModulator;
         // The lightmap rode in sloGasParams so it cannot corrupt the steady/lifecycle channels.
@@ -53,6 +56,13 @@ void main() {
     if (color.a < 0.002) {
         discard;
     }
+    if(sloThermalMode!=0){
+        bool hotSmoke=sloGas==2&&abs(round(sloGasPos.z))>=128.0;
+        if(sloGas==2&&!hotSmoke)discard;
+        if(sloGas==3)discard;
+        float temperature=sloGas==5?vertexColor.r:(hotSmoke?mix(.20,.95,clamp(sloThermalHeat,0.,1.)):.95);
+        fragColor=vec4(vec3(clamp(temperature*sloThermalGain+sloThermalBias,0.,1.)),color.a);
+    }else
     // Tracers have their own finite feed range, independent of terrain distance.
     fragColor = sloGas==4 ? color : linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor);
 }

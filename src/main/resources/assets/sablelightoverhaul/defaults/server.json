@@ -183,7 +183,7 @@
     "munitions_contraption"
   ],
   "farEntities.range": 512,
-  "farEntities.debug": true,
+  "farEntities.debug": false,
   "hullDust.enabled": true,
   "hullDust.radius": 16.0,
   "particles.generatorCull": 1024,
@@ -191,5 +191,7 @@
   "particles.muzzleCull": 1024,
   "particles.shockwaveRange": 1024.0,
   "particles.tracerFeedRange": 1024,
-  "particles.explosionCull": 1024
+  "particles.explosionCull": 1024,
+  "weatherEvents.meteorShower.natural.nightChance": 5.0,
+  "weatherEvents.meteorShower.natural.cometChance": 100.0
 }

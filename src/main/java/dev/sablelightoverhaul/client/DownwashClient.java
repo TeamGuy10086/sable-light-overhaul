@@ -126,7 +126,8 @@ public final class DownwashClient {
                 state.profile=new DownwashModel.Profile(base.normal(),base.downstream(),base.side(),settings.width()*.5,base.stretch(),
                     strength*(.3+.7*base.incidence()),base.speed()*Math.sqrt(strength),base.lift()*Math.sqrt(strength),base.incidence());
             }
-            if(settings==null||settings.terrainColor())state.color=BlockDebrisColor.resolve(level,Block.getId(level.getBlockState(hit.getBlockPos())),hit.getBlockPos().asLong(),0x9B8971);
+            if(style!=null&&style.rgb()!=null)state.color=style.rgb();
+            else if(settings==null||settings.terrainColor())state.color=BlockDebrisColor.resolve(level,Block.getId(level.getBlockState(hit.getBlockPos())),hit.getBlockPos().asLong(),0x9B8971);
             else state.color=0x9B8971;
         }
         if(state.profile==null||state.profile.strength()<=0||(settings==null&&state.profile.strength()<.015)||now%2!=0)return;
@@ -172,7 +173,7 @@ public final class DownwashClient {
             path[i]=point.add(0,.10,0);material=material==null?hit:material;
         }
         int color=e.color;
-        if((e.settings==null||e.settings.terrainColor()&&e.settings.perParticleColor())&&material!=null){
+        if((e.style==null||e.style.rgb()==null)&&(e.settings==null||e.settings.terrainColor()&&e.settings.perParticleColor())&&material!=null){
             int stateId=Block.getId(level.getBlockState(material.getBlockPos()));
             color=BlockDebrisColor.resolve(level,stateId,material.getBlockPos().asLong(),0x9B8971);
         }

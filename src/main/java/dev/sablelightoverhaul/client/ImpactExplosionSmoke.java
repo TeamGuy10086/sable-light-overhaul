@@ -81,13 +81,22 @@ public final class ImpactExplosionSmoke extends Particle {
     public static boolean spawn(Vec3 origin, float power, boolean plume) {
         if (power < BlastPreviewPayload.Impact.MIN_POWER) return false;
         var mc = Minecraft.getInstance();
-        if (mc.getConnection() != null && mc.getConnection().hasChannel(BlastPreviewPayload.Impact.TYPE)) {
+        if (mc.getConnection() != null && (mc.getConnection().hasChannel(BlastPreviewPayload.Impact.TYPE)
+            || mc.getConnection().hasChannel(dev.sablelightoverhaul.StyledImpactPayload.TYPE))) {
             return ImpactExplosionConfig.enabled.get() && MissileSmokeMesh.available(mc.level);
         }
         return spawnGround(origin, power, plume, Vec3.ZERO, 1);
     }
 
     private static boolean spawnGround(Vec3 origin, float power, boolean plume, Vec3 opening, double dustHeight) {
+        return spawnGround(origin, power, plume, opening, dustHeight, 1, 1, 1);
+    }
+
+    private static boolean spawnGround(Vec3 origin, float power, boolean plume, Vec3 opening, double dustHeight, double groundHeight, double groundAngle, double fireballScale) {
+        return spawnGround(origin,power,plume,opening,dustHeight,groundHeight,groundAngle,fireballScale,1);
+    }
+
+    private static boolean spawnGround(Vec3 origin, float power, boolean plume, Vec3 opening, double dustHeight, double groundHeight, double groundAngle, double fireballScale, double geometryCountScale) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
         if (!ImpactExplosionConfig.enabled.get() || !MissileSmokeMesh.available(level)
@@ -118,7 +127,7 @@ public final class ImpactExplosionSmoke extends Particle {
         float fireAlpha = ImpactExplosionConfig.fireOpacity.get().floatValue();
         if (fireAlpha > 0) {
             double sizeVariation = .80 + .25 * random.nextDouble();
-            double fireSize = 2.8 * baseScale * BlastVisualScale.fireball(power) * ImpactExplosionConfig.fireRadius.get() * sizeVariation;
+            double fireSize = fireballScale * 2.8 * baseScale * BlastVisualScale.fireball(power) * ImpactExplosionConfig.fireRadius.get() * sizeVariation;
             int duration = ImpactExplosionConfig.fireTicks.get();
             int coldDuration = ImpactExplosionConfig.fireSmokeTicks.get();
             int count = scaledCount(ImpactExplosionConfig.fireCount.get(), density);
@@ -204,11 +213,11 @@ public final class ImpactExplosionSmoke extends Particle {
         ExplosionTrailMesh.spawnImpact(base.add(0, .25 * scale, 0), power, ground,
             scaledCount(ImpactExplosionConfig.trailCount.get(), density * .5), opening);
         throwSparks(level, burst, scale, dimensionFactor, density, false);
-        throwDebris(level, burst, scale, dimensionFactor, density, BlastPreviewPayload.Kind.GROUND, Vec3.ZERO);
+        throwDebris(level, burst, scale, dimensionFactor, density, BlastPreviewPayload.Kind.GROUND, Vec3.ZERO, geometryCountScale);
         if (raisedDust) {
             int jets = scaledCount(ImpactExplosionConfig.buriedColumnCount.get(), density);
             Vec3 vent = opening.scale(.45).add(0, 1, 0).normalize();
-            spawnDustCurtain(level, base, vent, scale, jets, 0, DustCurtain.GROUND, dustHeight);
+            spawnDustCurtain(level, base, vent, scale, jets, 0, DustCurtain.GROUND, dustHeight, groundHeight, groundAngle);
         }
         return true;
     }
@@ -219,7 +228,29 @@ public final class ImpactExplosionSmoke extends Particle {
         receivePreview(new BlastPreviewPayload(level.dimension().location(),BlastPreviewPayload.Kind.AIR,origin,Vec3.ZERO,power,0),geometry,sparks);
     }
 
+    public static void receiveGeometry(dev.sablelightoverhaul.GeometryImpactPayload packet) {
+        var scaled=packet.impact();var impact=scaled.impact();
+        receivePreview(impact.visual(),true,true,impact.groundHeight(),impact.groundAngle(),scaled.scale(),packet.geometryCountScale());
+    }
+
+    public static void receiveScaled(dev.sablelightoverhaul.ScaledFireballPayload packet) {
+        var impact = packet.impact();
+        receivePreview(impact.visual(), true, true, impact.groundHeight(), impact.groundAngle(), packet.scale());
+    }
+
+    public static void receiveStyled(dev.sablelightoverhaul.StyledImpactPayload payload) {
+        receivePreview(payload.visual(), true, true, payload.groundHeight(), payload.groundAngle(), 1);
+    }
+
     private static void receivePreview(BlastPreviewPayload payload,boolean geometryFragments,boolean sparkStreaks) {
+        receivePreview(payload, geometryFragments, sparkStreaks, 1, 1, 1);
+    }
+
+    private static void receivePreview(BlastPreviewPayload payload,boolean geometryFragments,boolean sparkStreaks, double groundHeight, double groundAngle, double fireballScale) {
+        receivePreview(payload,geometryFragments,sparkStreaks,groundHeight,groundAngle,fireballScale,1);
+    }
+
+    private static void receivePreview(BlastPreviewPayload payload,boolean geometryFragments,boolean sparkStreaks, double groundHeight, double groundAngle, double fireballScale, double geometryCountScale) {
         var mc = Minecraft.getInstance();
         var level = mc.level;
         if (level == null || !level.dimension().location().equals(payload.dimension())
@@ -230,7 +261,7 @@ public final class ImpactExplosionSmoke extends Particle {
         float power = payload.power();
         double dustHeight = ImpactExplosionConfig.dustHeightFromDestruction.get() ? payload.dustHeightFactor() : 1;
         if (payload.kind() == BlastPreviewPayload.Kind.GROUND) {
-            spawnGround(origin, power, true, new Vec3(payload.direction().x, 0, payload.direction().z).normalize(), dustHeight);
+            spawnGround(origin, power, true, new Vec3(payload.direction().x, 0, payload.direction().z).normalize(), dustHeight, groundHeight, groundAngle, fireballScale, geometryCountScale);
             return;
         }
         double density = switch (mc.options.particles().get()) {
@@ -242,10 +273,10 @@ public final class ImpactExplosionSmoke extends Particle {
         double baseScale = Math.sqrt(Math.clamp(power, .25, 48) / 3.0);
         double dimensionFactor = BlastVisualScale.dimensions(power);
         double scale = baseScale * dimensionFactor;
-        double fireScale = baseScale * BlastVisualScale.fireball(power);
+        double fireScale = fireballScale * baseScale * BlastVisualScale.fireball(power);
         if (payload.kind() == BlastPreviewPayload.Kind.BURIED) {
             spawnBuried(level, origin, payload.direction(), scale, fireScale, dimensionFactor, density,particleCountFactor(power),
-                payload.dustColor(), payload.shallowVent(), dustHeight);
+                payload.dustColor(), payload.shallowVent(), dustHeight, geometryCountScale);
             return;
         }
         boolean hull = payload.kind() == BlastPreviewPayload.Kind.HULL;
@@ -292,9 +323,9 @@ public final class ImpactExplosionSmoke extends Particle {
         if (geometryFragments) {
             if (interception) {
                 var detail = InterceptionStyle.Detail.at(mc.gameRenderer.getMainCamera().getPosition().distanceTo(origin));
-                if (detail != null) throwMissileFragments(level, origin, payload.direction(), 1, .5f, 0x776B63, detail);
+                if (detail != null) throwMissileFragments(level, origin, payload.direction(), 1, .5f, 0x776B63, detail, geometryCountScale);
             } else {
-                throwDebris(level, origin, scale, dimensionFactor, density, payload.kind(), axis);
+                throwDebris(level, origin, scale, dimensionFactor, density, payload.kind(), axis, geometryCountScale);
             }
         }
         if (airburst && sparkStreaks) {
@@ -372,12 +403,18 @@ public final class ImpactExplosionSmoke extends Particle {
     private static void spawnBuried(ClientLevel level, Vec3 origin, Vec3 direction,
                                     double scale, double fireScale, double dimensionFactor, double density,double countFactor,
                                     int color, boolean shallowVent, double dustHeight) {
+        spawnBuried(level,origin,direction,scale,fireScale,dimensionFactor,density,countFactor,color,shallowVent,dustHeight,1);
+    }
+
+    private static void spawnBuried(ClientLevel level, Vec3 origin, Vec3 direction,
+                                    double scale, double fireScale, double dimensionFactor, double density,double countFactor,
+                                    int color, boolean shallowVent, double dustHeight, double geometryCountScale) {
         boolean vented = direction.lengthSqr() > .5;
         if (vented) {
             int jets = scaledCount(ImpactExplosionConfig.buriedColumnCount.get(), density);
             spawnDustCurtain(level, origin, direction, scale, jets, color, DustCurtain.BURIED, dustHeight);
             if (shallowVent) spawnVentFireball(level, origin, direction, fireScale, density,countFactor);
-            throwDebris(level, origin, scale, dimensionFactor, density, BlastPreviewPayload.Kind.BURIED, direction);
+            throwDebris(level, origin, scale, dimensionFactor, density, BlastPreviewPayload.Kind.BURIED, direction, geometryCountScale);
         }
 
         // The initial burst is placed above the old surface. Client block updates can arrive after its packet.
@@ -462,6 +499,10 @@ public final class ImpactExplosionSmoke extends Particle {
 
     private static void spawnDustCurtain(ClientLevel level, Vec3 origin, Vec3 direction, double scale, int count,
                                          int color, DustCurtain curtain, double dustHeight) {
+        spawnDustCurtain(level, origin, direction, scale, count, color, curtain, dustHeight, 1, 1);
+    }
+
+    private static void spawnDustCurtain(ClientLevel level, Vec3 origin, Vec3 direction, double scale, int count, int color, DustCurtain curtain, double dustHeight, double groundHeight, double groundAngle) {
         float opacity = ImpactExplosionConfig.buriedColumnOpacity.get().floatValue();
         if (count <= 0 || opacity <= 0 || dustHeight <= 0) return;
         var random = level.random;
@@ -475,7 +516,9 @@ public final class ImpactExplosionSmoke extends Particle {
             case BURIED -> ImpactExplosionConfig.dustColumnBuriedAngle.get();
             case GROUND -> ImpactExplosionConfig.dustColumnGroundAngle.get();
         };
-        double heightScale = scale * ImpactExplosionConfig.buriedColumnHeight.get();
+        if (curtain == DustCurtain.GROUND) angle *= groundAngle;
+        double heightScale = scale * ImpactExplosionConfig.buriedColumnHeight.get()
+            * (curtain == DustCurtain.GROUND ? groundHeight : 1);
         double width = ImpactExplosionConfig.buriedColumnWidth.get();
         double spread = scale * ImpactExplosionConfig.buriedColumnSpread.get();
         double bend = ImpactExplosionConfig.dustColumnBend.get();
@@ -490,7 +533,7 @@ public final class ImpactExplosionSmoke extends Particle {
         for (int branch = 0; branch < count; branch++) {
             double yaw = TAU * (branch + random.nextDouble()) / count;
             Vec3 outward = side.scale(Math.cos(yaw)).add(across.scale(Math.sin(yaw)));
-            double jetAngle = Math.toRadians(Math.min(85, angle * (.75 + .5 * random.nextDouble())));
+            double jetAngle = Math.toRadians(Math.min(85, angle * (.6 + .65 * random.nextDouble())));
             Vec3 jet = axis.scale(Math.cos(jetAngle)).add(outward.scale(Math.sin(jetAngle)));
             Vec3 branchOrigin = origin.add(new Vec3(outward.x, 0, outward.z).normalize().scale(rootOffset * scale));
             double height = heightScale * (3.0 + 2.6 * random.nextDouble());
@@ -584,11 +627,11 @@ public final class ImpactExplosionSmoke extends Particle {
     }
 
     private static double floorBelow(ClientLevel level, Vec3 from, double distance) {
-        if (!level.hasChunkAt(BlockPos.containing(from))) return Double.NaN;
-        var hit = level.clip(new ClipContext(from, from.add(0, -distance, 0),
-            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, Minecraft.getInstance().player));
-        return hit.getType() != HitResult.Type.MISS && hit.getDirection() == net.minecraft.core.Direction.UP
-            ? hit.getLocation().y : Double.NaN;
+        return ExplosionSurfaceFloor.below(level, from, distance);
+
+
+
+
     }
 
     private static void throwSparks(ClientLevel level, Vec3 origin, double scale, double dimensionFactor, double density, boolean airburst) {
@@ -611,6 +654,11 @@ public final class ImpactExplosionSmoke extends Particle {
 
     private static void throwDebris(ClientLevel level, Vec3 origin, double scale, double dimensionFactor, double density,
                                     BlastPreviewPayload.Kind kind, Vec3 axis) {
+        throwDebris(level,origin,scale,dimensionFactor,density,kind,axis,1);
+    }
+
+    private static void throwDebris(ClientLevel level, Vec3 origin, double scale, double dimensionFactor, double density,
+                                    BlastPreviewPayload.Kind kind, Vec3 axis, double geometryCountScale) {
         var random = level.random;
         double amount = switch (kind) {
             case AIR -> .5;
@@ -618,6 +666,7 @@ public final class ImpactExplosionSmoke extends Particle {
             default -> 1;
         };
         int count = scaledCount(ImpactExplosionConfig.debrisCount.get(), density * amount);
+        int kept = dev.sablelightoverhaul.GeometryFragmentScale.count(count,geometryCountScale);
         double size = Math.sqrt(scale * dimensionFactor) * ImpactExplosionConfig.debrisSize.get();
         double blastSpeed = .75 * scale * ImpactExplosionConfig.debrisSpeed.get();
         int lifetime = ImpactExplosionConfig.debrisTicks.get();
@@ -638,6 +687,8 @@ public final class ImpactExplosionSmoke extends Particle {
                 birth = birth.add(0, .16, 0);
             int tint = i % 3 == 0 ? 0x80736A : 0x50433B;
             int ticks = Math.max(2, (int)Math.round(lifetime * (.78 + .68 * mass) * variation));
+            // Keep the geometry-parameter draws; provider-side model draws may still alter later random samples.
+            if(!dev.sablelightoverhaul.GeometryFragmentScale.keep(i,count,kept))continue;
             int mode = kind == BlastPreviewPayload.Kind.AIR ? ImpactParticleData.AIR_DEBRIS : ImpactParticleData.SHELL_DEBRIS;
             var chip = new ImpactParticleData((float)(size * shape.diameter * .48), tint, ticks, 0, mode, 0);
             Minecraft.getInstance().particleEngine.createParticle(chip, birth.x, birth.y, birth.z, velocity.x, velocity.y, velocity.z);
@@ -646,6 +697,11 @@ public final class ImpactExplosionSmoke extends Particle {
 
     private static void throwMissileFragments(ClientLevel level, Vec3 origin, Vec3 incoming, double bodyScale,
                                              float fragmentDiameter, int tint, InterceptionStyle.Detail detail) {
+        throwMissileFragments(level,origin,incoming,bodyScale,fragmentDiameter,tint,detail,1);
+    }
+
+    private static void throwMissileFragments(ClientLevel level, Vec3 origin, Vec3 incoming, double bodyScale,
+                                             float fragmentDiameter, int tint, InterceptionStyle.Detail detail, double geometryCountScale) {
         var sprites = ImpactParticle.fragmentSprites();
         if (sprites == null || ImpactExplosionConfig.debrisCount.get() == 0) return;
         var mc = Minecraft.getInstance();
@@ -665,6 +721,7 @@ public final class ImpactExplosionSmoke extends Particle {
             burning = Math.min(burning, 1);
             unlit = Math.min(unlit, detail.fragments);
         }
+        int kept=dev.sablelightoverhaul.GeometryFragmentScale.count(burning+unlit,geometryCountScale);
         for (int i = 0; i < burning + unlit; i++) {
             boolean lit = i < burning;
             double mass = lit ? .68 + .32 * random.nextDouble() : .28 * random.nextDouble();
@@ -673,6 +730,7 @@ public final class ImpactExplosionSmoke extends Particle {
             float diameter = (float)(maximumDiameter * shape.diameter()
                 / fragmentShape(BlastPreviewPayload.Kind.INTERCEPTION, 1).diameter());
             int ticks = Math.clamp((int)(burnDuration * (1.15 + .43 * mass)), 8, 36);
+            if(!dev.sablelightoverhaul.GeometryFragmentScale.keep(i,burning+unlit,kept))continue;
             addInterceptionParticle(mc, new BurningMissileFragment(level, origin, velocity, diameter, tint,
                 ticks, near, lit, sprites));
         }
@@ -819,6 +877,7 @@ public final class ImpactExplosionSmoke extends Particle {
 
     @Override
     public void render(VertexConsumer out, Camera camera, float partial) {
+        if (ThermalVision.enabled() && age + partial >= luminousTicks) return;
         if (age < 0 || !MuzzleParticleLayer.ribbonReady() || epoch != ClientFlashes.visualEpoch()) return;
         if (SmokeResolution.capture(this)) return;
         double elapsed = age + partial;

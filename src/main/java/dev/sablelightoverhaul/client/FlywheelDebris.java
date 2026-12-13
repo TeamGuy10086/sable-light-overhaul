@@ -17,7 +17,7 @@ import dev.engine_room.flywheel.lib.model.QuadMesh;
 import dev.engine_room.flywheel.lib.model.SingleMeshModel;
 import dev.engine_room.flywheel.lib.visual.SimpleDynamicVisual;
 import java.util.ArrayList;
-import java.util.Random;
+import java.util.IdentityHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -30,13 +30,10 @@ import org.joml.Vector4f;
 import org.joml.Vector4fc;
 
 /** Shares a small, immutable set of opaque models across all live shell fragments. */
-final class FlywheelDebris implements Effect {
+final class FlywheelDebris {
     private static final int MAX_INSTANCES = 4096;
-    private static final ArrayList<FlywheelDebris> ACTIVE = new ArrayList<>();
-    private static final int[][] FACES = {
-        {0, 2, 1}, {0, 3, 2}, {0, 4, 3}, {0, 1, 4},
-        {5, 1, 2}, {5, 2, 3}, {5, 3, 4}, {5, 4, 1}
-    };
+    private static final ArrayList<Batch> BATCHES = new ArrayList<>();
+    private static int activeCount;
     private static final Model[] MODELS = makeModels();
     private static final Model SPARK = new SingleMeshModel(new SparkMesh(),
         SimpleMaterial.builderOf(Materials.SOLID_UNSHADED_BLOCK)
@@ -49,114 +46,164 @@ final class FlywheelDebris implements Effect {
             .transparency(dev.engine_room.flywheel.api.material.Transparency.TRANSLUCENT)
             .writeMask(dev.engine_room.flywheel.api.material.WriteMask.COLOR).build());
 
-    private final ClientLevel level;
     private final ImpactParticle fragment;
     private final Model model;
     private final int color;
     private final boolean spark;
     private final boolean ballistic;
+    private final float shapeScale;
     private final ImpactParticle.BallisticFrame birth;
     private final int birthTick;
-    private final VisualManager<Effect> manager;
     private volatile ImpactParticle.DebrisFrame frame;
 
-    private FlywheelDebris(ClientLevel level, ImpactParticle fragment, int color, boolean spark, VisualManager<Effect> manager) {
-        this.level = level;
+    private FlywheelDebris(ClientLevel level, ImpactParticle fragment, int color, boolean spark) {
         this.fragment = fragment;
         this.color = color;
-        this.manager = manager;
         this.spark = spark;
         this.ballistic = !fragment.colliding();
         this.birth=fragment.ballisticFrame();
         this.birthTick=Minecraft.getInstance().levelRenderer.getTicks();
-        this.model = birth.mode()==0 ? MODELS[level.random.nextInt(MODELS.length)] : birth.mode()==4 ? SPARK : FADING_SPARK;
+        int roll=birth.mode()==0 ? level.random.nextInt(100) : -1;
+        this.shapeScale=roll>=0 ? DebrisShapeMix.scale(roll) : 1;
+        this.model = roll>=0 ? MODELS[DebrisShapeMix.model(roll)] : birth.mode()==4 ? SPARK : FADING_SPARK;
         this.frame = fragment.debrisFrame();
     }
 
     static boolean submit(ClientLevel level, ImpactParticle fragment, int color, boolean spark) {
-        if (ACTIVE.size() >= MAX_INSTANCES || !BackendManager.isBackendOn()) return false;
+        if (activeCount >= MAX_INSTANCES || !BackendManager.isBackendOn()) return false;
         var visualization = VisualizationManager.get(level);
         if (visualization == null) return false;
-        var effect = new FlywheelDebris(level, fragment, color, spark, visualization.effects());
-        effect.manager.queueAdd(effect);
-        ACTIVE.add(effect);
+        var manager = visualization.effects();
+        var effect = new FlywheelDebris(level, fragment, color, spark);
+        for (var batch : BATCHES) {
+            if (batch.level == level && batch.manager == manager) {
+                batch.members.add(effect);
+                activeCount++;
+                return true;
+            }
+        }
+        var batch = new Batch(level, manager);
+        batch.members.add(effect);
+        BATCHES.add(batch);
+        activeCount++;
+        manager.queueAdd(batch);
         return true;
     }
 
     static void tick(ClientTickEvent.Post event) {
-        if (ACTIVE.isEmpty()) return;
+        if (BATCHES.isEmpty()) return;
         var mc = Minecraft.getInstance();
         var visualization = mc.level != null && BackendManager.isBackendOn() ? VisualizationManager.get(mc.level) : null;
         var currentManager = visualization == null ? null : visualization.effects();
-        for (var it = ACTIVE.iterator(); it.hasNext();) {
-            var effect = it.next();
-            if (effect.level == mc.level && effect.manager == currentManager) {
-                if (!mc.isPaused()) {
-                    if(effect.ballistic)effect.fragment.tickGpu();else effect.fragment.tick();
-                    if (!effect.ballistic && effect.fragment.isAlive()) effect.frame = effect.fragment.debrisFrame();
+        for (var it = BATCHES.iterator(); it.hasNext();) {
+            var batch = it.next();
+            activeCount -= batch.members.removeIf(effect -> {
+                if (batch.level == mc.level && batch.manager == currentManager) {
+                    if (!mc.isPaused()) {
+                        if(effect.ballistic)effect.fragment.tickGpu();else effect.fragment.tick();
+                        if (!effect.ballistic && effect.fragment.isAlive()) effect.frame = effect.fragment.debrisFrame();
+                    }
+                    return !effect.fragment.isAlive();
+                } else if (batch.level == mc.level && effect.fragment.isAlive()) {
+                    if(effect.ballistic)effect.fragment.restoreGpuState();
+                    mc.particleEngine.add(effect.fragment);
                 }
-                if (effect.fragment.isAlive()) continue;
-            } else if (effect.level == mc.level && effect.fragment.isAlive()) {
-                if(effect.ballistic)effect.fragment.restoreGpuState();
-                mc.particleEngine.add(effect.fragment);
+                return true;
+            });
+            if (batch.members.isEmpty()) {
+                batch.manager.queueRemove(batch);
+                it.remove();
             }
-            effect.manager.queueRemove(effect);
-            it.remove();
         }
     }
 
-    @Override public ClientLevel level() { return level; }
-
-    @Override public EffectVisual<?> visualize(VisualizationContext context, float partialTick) {
-        return ballistic?new GpuVisual(context):new Visual(context, partialTick);
+    /** One framework effect per level/manager; individual instances still use Flywheel's batches. */
+    private static final class Batch implements Effect {
+        final ClientLevel level;
+        final VisualManager<Effect> manager;
+        final DebrisBatchMembership<FlywheelDebris> members = new DebrisBatchMembership<>();
+        Batch(ClientLevel level, VisualManager<Effect> manager) { this.level=level; this.manager=manager; }
+        @Override public ClientLevel level() { return level; }
+        @Override public EffectVisual<?> visualize(VisualizationContext context, float partialTick) {
+            return new BatchVisual(this, context, partialTick);
+        }
     }
 
-    private final class GpuVisual implements EffectVisual<FlywheelDebris>,SimpleDynamicVisual {
+    private interface FragmentVisual { void delete(); }
+
+    private static final class BatchVisual implements EffectVisual<Batch>, SimpleDynamicVisual {
+        private final Batch batch;
         private final VisualizationContext context;
-        private final BallisticInstance instance;
+        private IdentityHashMap<FlywheelDebris, FragmentVisual> visuals = new IdentityHashMap<>();
+        private ArrayList<Visual> moving = new ArrayList<>();
+        private long revision = -1;
         private net.minecraft.core.Vec3i origin;
-        GpuVisual(VisualizationContext context){
-            this.context=context;
+        BatchVisual(Batch batch, VisualizationContext context, float partial) {
+            this.batch=batch; this.context=context; update(partial);
+        }
+        @Override public void beginFrame(DynamicVisual.Context frame) { update(frame.partialTick()); }
+        @Override public void update(float partial) {
+            var nextOrigin = context.renderOrigin();
+            boolean originChanged = !nextOrigin.equals(origin);
+            if (originChanged) origin = new net.minecraft.core.Vec3i(nextOrigin.getX(),nextOrigin.getY(),nextOrigin.getZ());
+            // Existing GPU members only need rebasing once for a batch-wide origin change.
+            if (originChanged) for (var visual : visuals.values()) {
+                if (visual instanceof GpuVisual gpu) gpu.rebase(origin);
+            }
+            var snapshot = batch.members.snapshot();
+            if (revision != snapshot.revision()) {
+                var next = new IdentityHashMap<FlywheelDebris, FragmentVisual>();
+                var nextMoving = new ArrayList<Visual>();
+                for (var effect : snapshot.entries()) {
+                    var visual = visuals.remove(effect);
+                    if (visual == null) visual = effect.ballistic ? effect.new GpuVisual(context, origin) : effect.new Visual(context);
+                    next.put(effect, visual);
+                    if (visual instanceof Visual cpu) nextMoving.add(cpu);
+                }
+                for (var removed : visuals.values()) removed.delete();
+                visuals=next; moving=nextMoving; revision=snapshot.revision();
+            }
+            // Birth parameters stay immutable between origin changes; no per-GPU-fragment frame callback.
+            for (var visual : moving) visual.update(partial, origin);
+        }
+        @Override public void delete() {
+            for (var visual : visuals.values()) visual.delete();
+            visuals.clear(); moving.clear(); revision=-1;
+        }
+    }
+
+    private final class GpuVisual implements FragmentVisual {
+        private final BallisticInstance instance;
+        GpuVisual(VisualizationContext context, net.minecraft.core.Vec3i origin){
             instance=context.instancerProvider().instancer(BallisticInstance.TYPE,model).createInstance();
             float[] d=instance.data;
             d[3]=birth.lifetime();d[4]=(float)birth.velocity().x;d[5]=(float)birth.velocity().y;d[6]=(float)birth.velocity().z;d[7]=birth.gravity();
-            d[8]=birthTick;d[9]=birth.roll();d[10]=birth.size();d[11]=birth.mode();
+            d[8]=birthTick;d[9]=birth.roll();d[10]=birth.size()*shapeScale;d[11]=birth.mode();
             d[12]=birth.widthScale();d[13]=birth.lengthScale();d[14]=birth.spin();d[15]=birth.light();
             d[16]=(color>>16&255)/255f;d[17]=(color>>8&255)/255f;d[18]=(color&255)/255f;d[19]=birth.mode()==3?.7f:1;
-            rebase();
+            rebase(origin);
         }
-        private void rebase(){
-            var next=context.renderOrigin();if(next.equals(origin))return;origin=new net.minecraft.core.Vec3i(next.getX(),next.getY(),next.getZ());
+        private void rebase(net.minecraft.core.Vec3i origin){
             instance.data[0]=(float)(birth.origin().x-origin.getX());instance.data[1]=(float)(birth.origin().y-origin.getY());instance.data[2]=(float)(birth.origin().z-origin.getZ());
             instance.setChanged();
         }
-        @Override public void beginFrame(DynamicVisual.Context frameContext){rebase();}
-        @Override public void update(float partial){rebase();}
         @Override public void delete(){instance.delete();}
     }
 
-    private final class Visual implements EffectVisual<FlywheelDebris>, SimpleDynamicVisual {
-        private final VisualizationContext context;
+    private final class Visual implements FragmentVisual {
         private final TransformedInstance instance;
         private final Matrix4f sparkPose = new Matrix4f();
         private final Vector3f line = new Vector3f();
         private final Vector3f side = new Vector3f();
         private final Vector3f normal = new Vector3f();
 
-        Visual(VisualizationContext context, float partialTick) {
-            this.context = context;
+        Visual(VisualizationContext context) {
             instance = context.instancerProvider().instancer(InstanceTypes.TRANSFORMED, model).createInstance();
             instance.color(color >> 16 & 255, color >> 8 & 255, color & 255, 255);
-            update(partialTick);
         }
 
-        @Override public void beginFrame(DynamicVisual.Context frameContext) {
-            update(frameContext.partialTick());
-        }
-
-        @Override public void update(float partial) {
+        public void update(float partial, net.minecraft.core.Vec3i origin) {
             var state = frame;
-            var origin = context.renderOrigin();
             double x = Mth.lerp(partial, state.previousX(), state.x());
             double y = Mth.lerp(partial, state.previousY(), state.y());
             double z = Mth.lerp(partial, state.previousZ(), state.z());
@@ -186,7 +233,7 @@ final class FlywheelDebris implements Effect {
                 float angle = Mth.lerp(partial, state.previousRoll(), state.roll());
                 instance.setIdentityTransform().translate(rx, ry, rz)
                     .rotateY(angle * .79f).rotateX(angle).rotateZ(angle * .41f)
-                    .scale(state.size(), state.size(), state.size());
+                    .scale(state.size()*shapeScale, state.size()*shapeScale, state.size()*shapeScale);
             }
             instance.light(state.light());
             instance.setChanged();
@@ -199,18 +246,10 @@ final class FlywheelDebris implements Effect {
         var material = SimpleMaterial.builderOf(Materials.SOLID_BLOCK)
             .texture(ResourceLocation.fromNamespaceAndPath("sablelightoverhaul", "textures/particle/volume_white.png"))
             .mipmap(false).build();
-        var random = new Random(0x534c4f);
-        var models = new Model[8];
+        var shapes = DebrisShapes.create();
+        var models = new Model[shapes.length];
         for (int i = 0; i < models.length; i++) {
-            var corners = new Vector3f[] {
-                new Vector3f(.54f + random.nextFloat() * .15f, .05f, -.12f),
-                new Vector3f(.08f, .17f + random.nextFloat() * .18f, .05f),
-                new Vector3f(-.13f, -.04f, .23f + random.nextFloat() * .18f),
-                new Vector3f(-.08f, -.14f - random.nextFloat() * .12f, -.03f),
-                new Vector3f(.17f, .06f, -.27f - random.nextFloat() * .16f),
-                new Vector3f(-.45f - random.nextFloat() * .22f, .04f, .13f)
-            };
-            models[i] = new SingleMeshModel(new FragmentMesh(corners), material);
+            models[i] = new SingleMeshModel(new FragmentMesh(shapes[i]), material);
         }
         return models;
     }
@@ -234,27 +273,38 @@ final class FlywheelDebris implements Effect {
         }
     }
 
-    private static final class FragmentMesh implements QuadMesh {
-        private final Vector3f[] vertices = new Vector3f[FACES.length * 4];
-        private final Vector3f[] normals = new Vector3f[FACES.length];
+    private static final class FragmentMesh implements QuadMesh, DebrisResidentMesh {
+        private final Vector3f[] vertices;
+        private final Vector3f[] normals;
         private final Vector4fc bounds;
 
-        FragmentMesh(Vector3f[] corners) {
+        FragmentMesh(DebrisShapes.Shape shape) {
+            var corners = new Vector3f[shape.vertices().length];
+            for (int i=0;i<corners.length;i++) {
+                var v=shape.vertices()[i];
+                corners[i]=new Vector3f(v[0],v[1],v[2]);
+            }
+            var faces=shape.faces();
+            vertices=new Vector3f[faces.length*4];
+            normals=new Vector3f[faces.length];
             float radiusSquared = 0;
-            for (int face = 0; face < FACES.length; face++) {
-                var indices = FACES[face];
+            for (int face = 0; face < faces.length; face++) {
+                var indices = faces[face];
                 var a = corners[indices[0]];
                 var b = corners[indices[1]];
                 var c = corners[indices[2]];
+                var d = indices.length==4 ? corners[indices[3]] : c;
                 var normal = new Vector3f(b).sub(a).cross(new Vector3f(c).sub(a)).normalize();
                 if (normal.dot(new Vector3f(a).add(b).add(c)) < 0) {
-                    var swap = b;
-                    b = c;
-                    c = swap;
+                    if (indices.length==4) {
+                        var swap=b; b=d; d=swap;
+                    } else {
+                        var swap=b; b=c; c=swap; d=c;
+                    }
                     normal.negate();
                 }
                 normals[face] = normal;
-                var quad = new Vector3f[] {a, b, c, c};
+                var quad = new Vector3f[] {a, b, c, d};
                 for (int corner = 0; corner < 4; corner++) {
                     var vertex = quad[corner];
                     vertices[face * 4 + corner] = vertex;

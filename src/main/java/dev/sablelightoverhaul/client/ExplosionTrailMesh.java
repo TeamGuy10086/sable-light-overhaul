@@ -211,6 +211,7 @@ public final class ExplosionTrailMesh {
 
         @Override
         public void render(VertexConsumer out, Camera camera, float partial) {
+            if(ThermalVision.enabled())return;
             if (!MuzzleParticleLayer.ribbonReady()) return;
             double elapsed = level.getGameTime() - born - delay + (Minecraft.getInstance().isPaused() ? 0 : partial);
             if (elapsed <= 0) return;

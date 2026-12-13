@@ -79,6 +79,7 @@ public final class HullDustDebug {
         out.addVertex(pose.last().pose(),(float)b.x,(float)b.y,(float)b.z).setColor(0xFF000000|color);
     }
     @SubscribeEvent public static void register(RegisterClientCommandsEvent event){
+        if (!Boolean.getBoolean("slo.enableTestControls")) return;
         var root=Commands.literal("slohull").executes(c->report(c.getSource()));
         for(var value:Mode.values())root.then(Commands.literal(value.name().toLowerCase(Locale.ROOT)).executes(c->{mode=value;return report(c.getSource());}));
         root.then(Commands.literal("hold").executes(c->{holdAttached=true;samples.clear();return report(c.getSource());}));

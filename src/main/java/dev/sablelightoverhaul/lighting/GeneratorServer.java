@@ -33,7 +33,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  */
 @EventBusSubscriber(modid=SableLightOverhaul.ID)
 public final class GeneratorServer {
- private static final Map<ResourceKey<Level>,Bodies> LEVELS=new HashMap<>();
+ private static final Map<ServerLevel,Bodies> LEVELS=new IdentityHashMap<>();
  /** One discovered generator: its body anchor and the block entity that holds its values. */
  /** What the last printed line said, so an unchanged state is not printed again. */
  private static int LAST_FOUND=-1,LAST_SPAWNED=-1;
@@ -48,13 +48,13 @@ public final class GeneratorServer {
  private GeneratorServer(){}
  @SubscribeEvent public static void tick(LevelTickEvent.Post event){
   if(!(event.getLevel() instanceof ServerLevel level))return;
-  Bodies bodies=LEVELS.computeIfAbsent(level.dimension(),key->new Bodies());
+  Bodies bodies=LEVELS.computeIfAbsent(level,key->new Bodies());
   if(!LightingCommon.GEN_ENABLED.get()){
    if(!bodies.found.isEmpty()){bodies.found=List.of();bodies.previous.clear();}
    return;
   }
   long now=level.getGameTime();
-  if(bodies.lastScan==Long.MIN_VALUE||now-bodies.lastScan>=LightingCommon.GEN_SCAN_TICKS.get()){
+  if(bodies.lastScan==Long.MIN_VALUE||now<bodies.lastScan||now-bodies.lastScan>=LightingCommon.GEN_SCAN_TICKS.get()){
    bodies.lastScan=now;
    bodies.found=generators(level);
    Set<Long> live=new HashSet<>();
@@ -73,7 +73,7 @@ public final class GeneratorServer {
   List<String> blocked=debug?new ArrayList<>():List.of();
   for(Found found:bodies.found){
    GeneratorBlockEntity generator=found.generator();
-   if(generator.isRemoved()||!generator.flag(GeneratorFields.ENABLED)){
+   if(generator.getLevel()!=level||generator.isRemoved()||!generator.flag(GeneratorFields.ENABLED)){
     if(debug)blocked.add("#"+generator.getBlockPos().toShortString()+" disabled");
     continue;
    }
@@ -130,6 +130,12 @@ public final class GeneratorServer {
    }
    com.mojang.logging.LogUtils.getLogger().info("Sable Light Overhaul generators: found={}{}, spawned={}{}",bodies.found.size(),where.toString(),spawned,blocked.isEmpty()?"":" blocked="+blocked);
   }
+ }
+ @SubscribeEvent public static void unload(net.neoforged.neoforge.event.level.LevelEvent.Unload event){
+  if(event.getLevel() instanceof ServerLevel level)LEVELS.remove(level);
+ }
+ @SubscribeEvent public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event){
+  LEVELS.clear();LAST_FOUND=-1;LAST_SPAWNED=-1;
  }
  /**
   * The first real surface below {@code from}, in world space.

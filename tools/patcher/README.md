@@ -1,15 +1,16 @@
-# SLO offline shader patchers — 0.3.4
+# SLO offline shader patchers — 0.4.0
 
-Three Windows x64 GUI executables apply the Sable Light Overhaul 0.1.717 adapters to a user's own shader packs. Python, PowerShell and a network connection are not required to run the EXEs. The download buttons open the original authors' pages in the user's browser; the tools do not download packs automatically.
+Five Windows x64 GUI executables apply the Sable Light Overhaul 0.4.0 adapters to a user's own shader packs. Python, PowerShell and a network connection are not required to run the EXEs. The download buttons open the original authors' pages in the user's browser; the tools do not download packs automatically.
 
 ## Supported inputs
 
 | Patcher | Exact supported source |
 | --- | --- |
 | Photon | voxy-support snapshot `ba11ae2ad9d506c3a2fd9ca10c317be259b94d69` (2025-10-26) |
-| Complementary | Unbound r5.8.1; also Unbound r5.8.1 + Euphoria Patches 1.9.3 |
+| Complementary | Unbound r5.8.1 |
+| Complementary-Euphoria | Unbound r5.8.1 + Euphoria Patches 1.9.3 |
 | Mellow | v3.5 |
-| Complementary-Reimagined-Euphoria (separate payload / EXE) | Reimagined r5.9.3 + Euphoria Patches 1.10.5, matching the validated source fingerprint |
+| Sundial | Sundial Lite 1.2.0 |
 
 Original author download links:
 
@@ -17,6 +18,7 @@ Original author download links:
 - [Complementary](https://www.complementary.dev/shaders/), [Unbound versions](https://modrinth.com/shader/complementary-unbound/versions).
 - [Euphoria Patches](https://www.euphoriapatches.com/). First generate the matching Euphoria pack using its own installer, then select that pack's folder in the Complementary SLO patcher.
 - [Mellow 3.5](https://modrinth.com/shader/mellow/version/3.5).
+- [Sundial Lite](https://github.com/GeForceLegend/Sundial-Lite).
 
 Newer versions are intentionally rejected until their adapters are validated. A matching filename is not sufficient. Every shader source/resource is fingerprinted; root folder names, ZIP compression metadata, and CRLF versus LF in text files do not affect compatibility. Editing options directly in shader source before patching will fail validation. Iris's external options files are not copied or modified.
 
@@ -37,7 +39,7 @@ The tool never overwrites its input or an existing output. Unsupported/modified 
 The same EXE can run without a GUI for tests and scripts:
 
 ```powershell
-& '.\Mellow-SLO-Patcher-0.3.4.exe' --input 'C:\Downloads\Mellow-v3.5.zip' --output 'C:\Downloads\Mellow + SLO Patch.zip' --report 'C:\Downloads\patch-result.json'
+& '.\Mellow-SLO-Patcher-0.4.0.exe' --input 'C:\Downloads\Mellow-v3.5.zip' --output 'C:\Downloads\Mellow + SLO Patch.zip' --report 'C:\Downloads\patch-result.json'
 ```
 
 Exit status 0 = success, 1 = patch failure. A windowed EXE does not have a console, so use `--report` for machine-readable results. Report paths are explicitly supplied by the caller and should be new JSON files separate from inputs and outputs.
@@ -55,20 +57,12 @@ The source archive includes `payloads/*.json.gz`, the patcher Python source, thi
 ```powershell
 python -m pip install -r requirements-build.txt
 python -m unittest discover -s . -p 'test_*.py' -v
-python build_exes.py payloads dist --release 0.3.4
+python build_exes.py payloads dist --release 0.4.0 --family Photon --family Complementary --family Complementary-Euphoria --family Mellow --family Sundial
 ```
 
-Build the separate Reimagined / Euphoria executable with:
+The Reimagined r5.9.3 / Euphoria 1.10.5 adapter belongs to its separately versioned release. The 0.4.0 Euphoria EXE targets the Unbound r5.8.1 / 1.9.3 fingerprint listed above.
 
-```powershell
-python build_exes.py payloads dist --release 0.3.4 --family Complementary-Reimagined-Euphoria
-```
-
-Its adapter generator is `patch/apply-reimagined-euphoria.py SOURCE_FOLDER OUTPUT_FOLDER`.
-It uses the shared Complementary rendering adapter and validates the new source independently.
-Compiler validation does not replace in-game visual verification.
-
-For an unfrozen development GUI, copy the desired payload to `payload.json.gz` beside `app.py`, then run `python app.py`. Build with Python 3.12 x64 on Windows. All three executables share the same `app.py` and `engine.py` and differ only in embedded payload and branding. The builder's staging folder is an author-side intermediate, not an installation destination.
+For an unfrozen development GUI, copy the desired payload to `payload.json.gz` beside `app.py`, then run `python app.py`. Build with Python 3.12 x64 on Windows. All executables share the same `app.py` and `engine.py` and differ only in embedded payload and branding. The builder's staging folder is an author-side intermediate, not an installation destination.
 
 To generate a new adapter payload, use `build_payloads.py CONFIG.json OUTPUT_DIR`. Each family has `family`, `links` and a `variants` array; each variant has `label`, `source` (original ZIP/folder), `target` (fully patched folder) and optional `overlay: true` for a folder containing only replacement/additional files. Top-level fields are `release`, `mod_version`, and `families`. Input packs are required locally but must not be added to the patcher source archive.
 

@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "dev.sablelightoverhaul.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["DebrisMeshPoolMixin", "DebrisColorwheelMeshPoolMixin"],
+  "injectors": {"defaultRequire": 0}
+}

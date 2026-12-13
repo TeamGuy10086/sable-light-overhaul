@@ -44,6 +44,7 @@ final class MissileLaunchSmokeParticle extends TextureSheetParticle {
         double seconds=(age+partial)/20.;alpha=(float)Math.min(1,MissileLaunchModel.opacity(seconds,life)*(hotLaunch?1.35:1));
         float size=(float)(diameter*sizeBias*(hotLaunch?.14+1.4*(-Math.expm1(-seconds*4)):MissileLaunchModel.radius(seconds)));quadSize=size;
         float rotation=oRoll+(roll-oRoll)*partial;boolean hot=seconds<(hotLaunch?.35:.16);
+        if(ThermalVision.enabled() && !hot)return;
         if(!MuzzleParticleLayer.ribbonReady()){rCol=1;gCol=hot?.8f:1;bCol=hot?.5f:1;super.render(out,camera,partial);return;}
         if(SmokeResolution.capture(this))return;
         if(hot&&MuzzleParticleLayer.proceduralSmoke()){

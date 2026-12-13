@@ -61,6 +61,7 @@ public final class SmokeParticle extends WindborneParticle {
     }
 
     @Override public void render(com.mojang.blaze3d.vertex.VertexConsumer out,net.minecraft.client.Camera camera,float partial) {
+        if (ThermalVision.enabled()) return;
         if(!MuzzleParticleLayer.ribbonReady()){super.render(out,camera,partial);return;}
         if(SmokeResolution.capture(this))return;
         float size=getQuadSize(partial);

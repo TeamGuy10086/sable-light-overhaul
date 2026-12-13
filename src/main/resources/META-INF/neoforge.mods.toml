@@ -3,9 +3,9 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="sablelightoverhaul"
-version="${version}"
-displayName="Sable Light Overhaul (Experimental)"
-description='''Dynamic cannon lighting, particles, configurable lamps and shader-pack lighting for Minecraft 1.21.1. Advanced mode requires a matching shader patch. Experimental; runtime validation pending.'''
+version="0.4.0"
+displayName="Sable Light Overhaul"
+description='''Dynamic cannon lighting, particles, configurable lamps and shader-pack lighting for Minecraft 1.21.1. Advanced mode requires a matching shader patch.'''
 [[mixins]]
 config="sablelightoverhaul.mixins.json"
 [[mixins]]
@@ -46,3 +46,15 @@ config="sablelightoverhaul.server.mixins.json"
 
 [[mixins]]
 config="sablelightoverhaul.cbcmodernwarfare.mixins.json"
+
+[[mixins]]
+config="slo-thermal-world-781.mixins.json"
+
+[[mixins]]
+config="slo-thermal784.mixins.json"
+
+[[mixins]]
+config="slo-thermal785.mixins.json"
+
+[[mixins]]
+config="slo-debris-residency.mixins.json"

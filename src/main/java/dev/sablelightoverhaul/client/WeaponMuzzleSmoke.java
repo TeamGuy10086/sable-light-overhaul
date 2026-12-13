@@ -35,6 +35,7 @@ final class WeaponMuzzleSmoke extends TextureSheetParticle {
     }
     @Override public ParticleRenderType getRenderType(){return MuzzleParticleLayer.ribbonReady()?MuzzleParticleLayer.TYPE:ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;}
     @Override public void render(VertexConsumer out,Camera camera,float partial){
+        if (ThermalVision.enabled()) return;
         if(epoch!=ClientFlashes.visualEpoch()||!ClientFlashes.effectsEnabled())return;
         double seconds=Math.max(0,WeaponMuzzleClient.now(partial)-born),t=Math.clamp(seconds/life,0,1);
         alpha=(float)(opacity*Math.min(1,seconds/.04)*Math.pow(1-t,1.4));

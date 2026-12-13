@@ -15,6 +15,7 @@ public final class LightingCommon {
  public static final ModConfigSpec.DoubleValue CANNON_FIREBALL_LENGTH,CANNON_FIREBALL_CONE_ANGLE,CANNON_FIREBALL_SIZE,CANNON_FIREBALL_ALPHA;
  public static final ModConfigSpec.DoubleValue FLAK_CONE_RANGE,FLAK_CONE_DAMAGE;
  public static final ModConfigSpec SPEC;
+ public static final ModConfigSpec.DoubleValue METEOR_CHANCE, METEOR_COMET_CHANCE;
  public static final ModConfigSpec.IntValue MIN,MAX,STEP;
  /** Colour overrides by block id, {@code namespace:block=colour}; wins over the name scan. */
  public static final ModConfigSpec.ConfigValue<List<? extends String>> OVERRIDES;
@@ -313,6 +314,10 @@ SHOCKWAVE_DOWN_UP=b.comment("**判定地爆/空爆的第二条**：四个向下�
 
   FLAK_CONE_RANGE=b.comment("高射弹破片替代锥的最大轴向距离（格）；锥角读取 CBC 弹药 burstSpread。主爆炸保持原样。").defineInRange("flakCone.range",24.0,1.0,128.0);
   FLAK_CONE_DAMAGE=b.comment("锥形破片伤害倍率；基准取 CBC flak_burst 单破片伤害，每个目标只命中一次，末端衰减至35%。不生成子弹体、不额外破坏方块。").defineInRange("flakCone.damageScale",1.0,0.0,32.0);
+  b.push("weatherEvents").push("meteorShower").push("natural");
+  METEOR_CHANCE=b.comment("**每晚流星雨概率（%）**，主世界有非旁观玩家时每晚统一抽一次，随机选择其中一位作为起点。0 关闭自然生成。").defineInRange("nightChance",5.,0.,100.);
+  METEOR_COMET_CHANCE=b.comment("**大流星出现概率（%）**，自然流星雨生成后再抽一次，0 只显示小流星群。手动命令仍播放完整效果。").defineInRange("cometChance",100.,0.,100.);
+  b.pop().pop().pop();
   SPEC=b.build();
  }
  public static int distance(int index){return dev.sablelightoverhaul.BeamLight.distance(index,MIN.get(),MAX.get(),STEP.get());}

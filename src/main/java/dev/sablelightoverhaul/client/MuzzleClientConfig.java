@@ -162,7 +162,7 @@ public final class MuzzleClientConfig {
   BIG_MINIMUM=b.comment("大型炮口光衰减到的下限亮度，范围 0~1：设成大于 0 会留一层余光不熄灭，直到时间走完。由 bigLight() 读取。").defineInRange("minimumBrightness",0.0,0.0,1.0);
   BIG_DECAY=b.comment("保持期结束后每 tick 损失初始亮度的比例，范围 0~1：0 表示不衰减（一直亮到时间结束），1 表示一 tick 就灭。由 bigLight() 读取。").defineInRange("decayPerTick",0.02,0.0,1.0);
   FALLBACK_SPEED=b.comment("服务器停止跟踪后，大型炮口光沿炮弹方向继续前移的速度，单位格每 tick，0 表示停在最后位置。").defineInRange("fallbackSpeed",0.9,0.0,4.0);
-  b.pop().pop().pop(); ExtraConfig.define(b); ParticleWind.define(b); HostileSmokeConfig.define(b); NavalAudioConfig.define(b); SPEC=b.build();
+  b.pop().pop().pop(); ExtraConfig.define(b); ParticleWind.define(b); HostileSmokeConfig.define(b); NavalAudioConfig.define(b); MeteorSettings.define(b); SPEC=b.build();
  }
  public static AfterSmokeModel.Settings afterSmokeSettings(){return new AfterSmokeModel.Settings(
    AFTER_SMOKE_DELAY.get(),AFTER_SMOKE_DURATION.get(),AFTER_SMOKE_LIFE.get(),AFTER_SMOKE_BIRTH.get(),

@@ -27,6 +27,7 @@ final class TankAfterSmokeParticle extends TextureSheetParticle {
     @Override public void tick(){/* Controller updates positions once per game tick. */}
     @Override public ParticleRenderType getRenderType(){return MuzzleParticleLayer.TYPE;}
     @Override public void render(VertexConsumer out,Camera camera,float partial){
+        if (ThermalVision.enabled()) return;
         float alpha=(float)node.alpha(partial);
         if(alpha<=0)return;
         if(SmokeResolution.capture(this))return;

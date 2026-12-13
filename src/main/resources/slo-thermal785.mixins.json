@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.sablelightoverhaul.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ThermalToneKeysMixin",
+    "ThermalToneBindMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

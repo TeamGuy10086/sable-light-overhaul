@@ -60,6 +60,7 @@ public abstract class ParticleDepthSortMixin {
         var smoke=dev.sablelightoverhaul.client.MuzzleParticleLayer.TYPE;
         boolean owns=false;
         if(ExtraConfig.PARTICLE_DEPTH_SORT.get()&&dev.sablelightoverhaul.client.ClientFlashes.inPackLighting()
+                &&!dev.sablelightoverhaul.client.IrisCompat.isolatedParticleBridge()
                 &&predicate.test(ordinary)&&predicate.test(smoke))
             owns=slo$merged.begin(particles,ordinary,smoke,ExtraConfig.PARTICLE_SORT_MAX.get());
         boolean waveOwns=false;

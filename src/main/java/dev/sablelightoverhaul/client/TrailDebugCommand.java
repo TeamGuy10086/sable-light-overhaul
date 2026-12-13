@@ -23,6 +23,7 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 public final class TrailDebugCommand {
  private TrailDebugCommand(){}
  @SubscribeEvent public static void register(RegisterClientCommandsEvent event){
+        if (!Boolean.getBoolean("slo.enableTestControls")) return;
   event.getDispatcher().register(
    Commands.literal("mkTrail")
     .then(Commands.argument("x1",DoubleArgumentType.doubleArg())

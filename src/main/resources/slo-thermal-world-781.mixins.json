@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.sablelightoverhaul.mixin",
+  "plugin": "dev.sablelightoverhaul.mixin.ThermalWorldMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ThermalSodiumBlockMetadataMixin",
+    "ThermalSodiumFluidMetadataMixin",
+    "ThermalSodiumMeshMetadataMixin",
+    "ThermalIrisBlockMetadataMixin",
+    "ThermalImpactSmokeStateMixin",
+    "ThermalSmokeRenderMixin",
+    "ThermalNativeLightingMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

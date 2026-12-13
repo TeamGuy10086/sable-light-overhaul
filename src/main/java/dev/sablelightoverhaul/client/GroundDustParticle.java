@@ -362,6 +362,7 @@ public final class GroundDustParticle extends WindborneParticle {
     }
     /** Dust is one quad; haze uses three low-opacity overlapping lobes. */
     @Override public void render(VertexConsumer buffer, Camera camera, float partialTick) {
+        if(ThermalVision.enabled())return;
         if (!ClientFlashes.effectsEnabled() || epoch != ClientFlashes.visualEpoch()) return;
         if(MuzzleParticleLayer.ribbonReady() && SmokeResolution.capture(this,8))return;
         if (softMuzzleHaze) {

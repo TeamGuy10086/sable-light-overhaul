@@ -527,6 +527,7 @@ public final class IrisMuzzleBridge {
     private static final java.util.Set<FrameUpdateNotifier> MISSILE_GLOW_NOTIFIERS =
             java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     public static void register(UniformHolder holder, FrameUpdateNotifier notifier) {
+        holder.uniform1i(UniformUpdateFrequency.PER_FRAME,"sloThermalMode",()->ThermalVision.enabled()?1:0);
         // Register once per pipeline, not once per shader program. Keep optional Iris linkage here.
         if (MISSILE_GLOW_NOTIFIERS.add(notifier)) notifier.addListener(PackMissileGlows::invalidate);
         PackMissileGlows.invalidate();

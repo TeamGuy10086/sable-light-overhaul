@@ -146,6 +146,7 @@ public final class MissileSmokeMesh {
     }
     /** Called only in the translucent ParticleEngine pass, before its GL cleanup. No extra fullscreen passes. */
     public static void render(Camera camera,float partial,Frustum frustum){
+        if(ThermalVision.enabled())return;
         var mc=Minecraft.getInstance();world(mc.level);drawnSegments=drawnQuads=0;
         if(!available(mc.level)||tracks.isEmpty())return;
         publishPreparation();

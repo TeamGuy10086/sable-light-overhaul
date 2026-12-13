@@ -76,8 +76,7 @@ class MuzzleSmokeContractTest {
         assertTrue(command.contains("Mode.values()"),"the command iterates every A/B mode");
         for(var mode:new String[]{"FIXED","BLEND","DEPTH","SINGLE"})
             assertTrue(layer.contains(mode+"("),"mode "+mode+" is part of the A/B switch");
-        assertTrue(Files.readString(Path.of("src/main/java/dev/sablelightoverhaul/client/ClientBootstrap.java"))
-            .contains("SmokeDebugCommand::register"));
+        assertTrue(command.contains("@SubscribeEvent") && command.contains("slo.enableTestControls"));
     }
     @Test void controlledTankReleaseCreatesOwnedCloudSmokeWithoutClientLevelCulling()throws Exception {
         var emitter=new ClassNode();new ClassReader(Files.readAllBytes(Path.of("build/classes/java/main/dev/sablelightoverhaul/client/PlumeEmitterParticle.class"))).accept(emitter,0);

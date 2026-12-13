@@ -5,11 +5,22 @@ import net.minecraft.resources.ResourceLocation;
 public final class SmokeFlipbook {
  public static final ResourceLocation ATLAS=ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/effect/thermal_smoke.png");
  public static final ResourceLocation TANK_ATLAS=ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/effect/tank_smoke.png");
- public static int tankTexture(){return Minecraft.getInstance().getTextureManager().getTexture(TANK_ATLAS).getId();}
+ public static int tankTexture(){return resourceTexture(TANK_ATLAS);}
  private static final ResourceLocation DUST_COLUMN=ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/effect/dust_column_smoke.png");
- public static int dustColumnTexture(){return Minecraft.getInstance().getTextureManager().getTexture(DUST_COLUMN).getId();}
+ public static int dustColumnTexture(){return resourceTexture(DUST_COLUMN);}
  private static final ResourceLocation MASK=ResourceLocation.fromNamespaceAndPath("sablelightoverhaul","textures/effect/thermal_smoke_mask.png");
- public static int maskTexture(){return Minecraft.getInstance().getTextureManager().getTexture(MASK).getId();}
+ public static int maskTexture(){return resourceTexture(MASK);}
  private SmokeFlipbook(){}
- public static int texture(){return Minecraft.getInstance().getTextureManager().getTexture(ATLAS).getId();}
+ /** TextureManager's cold lookup uploads and binds a SimpleTexture. A sampler supplier must not
+  * overwrite gtexture (or inherit a foreign pixel-unpack buffer) while Iris is applying samplers.
+  * The registered/warm lookup does not load, bind, allocate or query GL state. */
+ private static int resourceTexture(ResourceLocation location){
+  var manager=Minecraft.getInstance().getTextureManager();
+  var loaded=manager.getTexture(location,null);
+  if(loaded!=null)return loaded.getId();
+  try(var ignored=new LightTileTexture.UnpackState()){
+   return manager.getTexture(location).getId();
+  }
+ }
+ public static int texture(){return resourceTexture(ATLAS);}
 }

@@ -1,0 +1,18 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.sablelightoverhaul.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ThermalPassFilterMixin",
+    "ThermalShadowBudgetMixin",
+    "ThermalHistoryUniformMixin",
+    "ThermalFinalSourceMixin",
+    "ThermalEmissiveMaterialMixin",
+    "ThermalSableFancyScopeMixin",
+    "ThermalSableVeilScopeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -18,7 +18,7 @@ import java.util.List;
  */
 public final class ConfigTaxonomy {
     public static final List<String> CATEGORIES = List.of(
-            "炮口特效", "弹着特效", "弹道特效", "光源", "大气与云",
+            "炮口特效", "弹着特效", "弹道特效", "光源", "大气与云", "天气事件",
             "粒子", "性能预算", "世界与超视距", "方块与装置", "系统", HostileSmokeConfig.CATEGORY);
 
     /** One key's place. {@code topic} is the third level; it may equal the section when the section has one topic. */
@@ -60,6 +60,10 @@ public final class ConfigTaxonomy {
     }
 
     public static Part of(String key) {
+        if (key.startsWith("weatherEvents.meteorShower.")) {
+            String topic = key.contains(".natural.") ? "自然生成" : key.contains(".rain.") ? "高空流星群" : key.contains(".comet.") ? "主碎片与解体" : "整场";
+            return new Part("天气事件", "流星雨", topic);
+        }
         if(key.startsWith("particles.muzzle.airPatrolSmoothbore."))return new Part("炮口特效","空巡滑膛炮","独立炮口烟焰");
         if (key.equals("particles.muzzle.bigCannon.thermalSmoke.resolutionPerformance")
                 || key.equals("particles.muzzle.bigCannon.thermalSmoke.photonResolutionPerformance")) {

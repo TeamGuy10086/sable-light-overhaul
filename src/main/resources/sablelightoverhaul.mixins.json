@@ -33,7 +33,26 @@
     "FieldBlockChangeMixin",
     "FieldChunkDataMixin",
     "MissileSmokeMeshMixin",
-    "PhotonSmokeDrawMixin"
+    "PhotonSmokeDrawMixin",
+    "ThermalRenderTypeAccessor",
+    "ThermalCompositeAccessor",
+    "ThermalTextureInvoker",
+    "ThermalRenderStateAccessor",
+    "ThermalProgramMixin",
+    "ThermalWorldMixin",
+    "ThermalFogMixin",
+    "ThermalSableDrawMixin",
+    "ThermalSodiumSourceMixin",
+    "ThermalSodiumBindMixin",
+    "ThermalFlywheelSourceMixin",
+    "ThermalFlywheelBindMixin",
+    "ThermalVoxySourceMixin",
+    "ThermalVoxyBindMixin",
+    "ThermalShaderApplyMixin",
+    "ThermalVeilVanillaSourceMixin",
+    "ThermalVeilSourceMixin",
+    "ThermalVeilBindMixin",
+    "ThermalColorwheelBindMixin"
   ],
   "injectors": {
     "defaultRequire": 1

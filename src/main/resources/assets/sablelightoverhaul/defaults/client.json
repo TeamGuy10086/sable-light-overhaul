@@ -298,5 +298,15 @@
   "clouds.falloffScale": 3.0,
   "clouds.tracerGlow": 0.0,
   "clouds.blastGlow": 0.0,
-  "clouds.integration": 0.0
+  "clouds.integration": 0.0,
+  "weatherEvents.meteorShower.speed": 1.0,
+  "weatherEvents.meteorShower.brightness": 1.0,
+  "weatherEvents.meteorShower.rain.speed": 1.0,
+  "weatherEvents.meteorShower.rain.height": 4096,
+  "weatherEvents.meteorShower.rain.density": 1.0,
+  "weatherEvents.meteorShower.rain.length": 1.0,
+  "weatherEvents.meteorShower.rain.width": 1.0,
+  "weatherEvents.meteorShower.comet.heightScale": 1.0,
+  "weatherEvents.meteorShower.comet.trail": 1.0,
+  "weatherEvents.meteorShower.comet.fragmentTrail": 1.0
 }

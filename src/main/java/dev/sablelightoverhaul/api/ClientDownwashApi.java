@@ -6,11 +6,13 @@ import net.minecraft.world.phys.Vec3;
 
 /** Client-only ground dust. Sources own mechanics; SLO owns sampling, smoke and quality control. */
 public final class ClientDownwashApi {
-    public static final int VERSION=2;
+    public static final int VERSION=3;
     private ClientDownwashApi(){}
     /** Optional external footprint and puff size; never substitutes for physical rotor diameter. */
-    public record Profile(double rangeScale,double particleScale){
+    public record Profile(double rangeScale,double particleScale,Integer rgb){
+        public Profile(double rangeScale,double particleScale){this(rangeScale,particleScale,null);}
         public Profile{
+            if(rgb!=null)rgb=rgb&0xffffff;
             if(!Double.isFinite(rangeScale)||!Double.isFinite(particleScale))throw new IllegalArgumentException("nonfinite downwash style");
             rangeScale=Math.clamp(rangeScale,.1,8);particleScale=Math.clamp(particleScale,.1,8);
         }

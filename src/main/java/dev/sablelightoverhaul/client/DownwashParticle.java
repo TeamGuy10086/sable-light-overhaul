@@ -40,6 +40,7 @@ final class DownwashParticle extends TextureSheetParticle {
     @Override public AABB getRenderBoundingBox(float partial){return getBoundingBox().inflate(.3);}
     @Override public ParticleRenderType getRenderType(){return MuzzleParticleLayer.ribbonReady()?MuzzleParticleLayer.TYPE:ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;}
     @Override public void render(VertexConsumer out,Camera camera,float partial){
+        if(ThermalVision.enabled())return;
         if(epoch!=ClientFlashes.visualEpoch()||!ClientFlashes.effectsEnabled())return;
         double t=(age+partial)/(double)lifetime;
         alpha=(float)(DownwashModel.opacity(t)*Math.min(.95,.55+.3*profile.strength()));

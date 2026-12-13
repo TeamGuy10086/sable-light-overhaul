@@ -52,7 +52,8 @@ public final class ImpactParticle extends TextureSheetParticle {
   this.streak=data.isStreak();
   this.shellDebris=data.isShellDebris();
   this.shellSpark=data.mode()==ImpactParticleData.SHELL_SPARK;
-  this.tailOpacity=shellDebris?ImpactExplosionConfig.debrisTailOpacity.get().floatValue():0;
+  // Ground explosion fragment wakes are suspended pending visual review on the replacement GPU.
+  this.tailOpacity=data.mode()==ImpactParticleData.AIR_DEBRIS?ImpactExplosionConfig.debrisTailOpacity.get().floatValue():0;
   this.tailTicks=tailOpacity>0?ImpactExplosionConfig.debrisTailTicks.get():0;
   this.streakWidthScale=shellSpark?.14F:data.mode()==ImpactParticleData.FLAK_STREAK?2F:1F;
   this.streakLengthScale=shellSpark?.48F*ImpactExplosionConfig.sparkLength.get().floatValue():1F;

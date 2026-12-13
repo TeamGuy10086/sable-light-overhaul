@@ -1,0 +1,16 @@
+package dev.sablelightoverhaul.client;
+
+import dev.sablelightoverhaul.GeometryImpactNetwork;
+import dev.sablelightoverhaul.SableLightOverhaul;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+
+@EventBusSubscriber(modid=SableLightOverhaul.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
+public final class GeometryImpactClient {
+    private GeometryImpactClient(){}
+    @SubscribeEvent public static void setup(FMLClientSetupEvent event){
+        event.enqueueWork(()->GeometryImpactNetwork.receiver=ImpactExplosionSmoke::receiveGeometry);
+    }
+}

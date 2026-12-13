@@ -1291,9 +1291,9 @@ if ($settingsText -notmatch '#define TRANSLUCENT_BASIC') {
         '// silhouette instead of at its own mask, which is the "transparent rim". SLO_SMOKE_ONLY proved' + $nl +
         '// the composite itself is correct; this fog stage is what erases it. With this option the fog' + $nl +
         '// is applied to the background term only and the translucent layer keeps its own shading.' + $nl +
-        '//#define SLO_SMOKE_FOG_FIX' + $nl + $nl +
+        '#define SLO_SMOKE_FOG_FIX' + $nl + $nl +
         '// SLO soft-smoke material: fog/shift straight radiance before premultiplying coverage.' + $nl +
-        '//#define SLO_SMOKE_EDGE_FIX')
+        '#define SLO_SMOKE_EDGE_FIX')
 }
 if ($settingsText -notmatch '#define TRANSLUCENT_BASIC') { throw 'the option define was not added' }
 $settingsText = $settingsText.TrimEnd() + $nl + $nl +

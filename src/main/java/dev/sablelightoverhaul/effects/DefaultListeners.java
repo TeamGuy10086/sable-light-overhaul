@@ -134,11 +134,11 @@ public final class DefaultListeners {
         // The specification travels with the event, so a per weapon override arrives here as a brightness
         // multiplier; our own default is 1.0 and this is a no-op for it.
         double scale = event.spec() == null || event.spec().light() == null ? 1.0 : event.spec().light().scale();
-        double span = Math.max(1.0, ShockwavePayload.reachMean(event.reach()));
+        double span = Math.max(1.0, ShockwavePayload.reachMean(dev.sablelightoverhaul.ExplosionVisualStyles.visualReach(event)));
         double exposure = 1.0 - event.solidity();
         double charge = LightingCommon.EXPL_CHARGE.get()
-                * (event.yield() / ShockwavePayload.DEFAULT_YIELD) * (0.35 + 0.65 * exposure) * scale;
-        double dimensionFactor = BlastVisualScale.dimensions(event.yield());
+                * (dev.sablelightoverhaul.ExplosionVisualStyles.visualPower(event) / ShockwavePayload.DEFAULT_YIELD) * (0.35 + 0.65 * exposure) * scale;
+        double dimensionFactor = BlastVisualScale.dimensions(dev.sablelightoverhaul.ExplosionVisualStyles.visualPower(event));
         double size = span * LightingCommon.EXPL_SIZE_SCALE.get() * dimensionFactor;
         int emitter = event.source() == null ? -1 : event.source().getId();
         Vec3 center = event.center();
@@ -170,8 +170,8 @@ public final class DefaultListeners {
         if (!(event.level() instanceof ServerLevel level)) return;
         int emitter = event.source() == null ? -1 : event.source().getId();
         ShockwavePayload payload = new ShockwavePayload(level.dimension().location(),
-                event.center().x, event.center().y, event.center().z, event.yield(), event.solidity(),
-                event.tier(), event.reach(), event.affectedBlocks(),
+                event.center().x, event.center().y, event.center().z, dev.sablelightoverhaul.ExplosionVisualStyles.visualPower(event), event.solidity(),
+                event.tier(), dev.sablelightoverhaul.ExplosionVisualStyles.visualReach(event), event.affectedBlocks(),
                 ShockwavePayload.toBlastClass(event.hitClass()), emitter);
         double range = LightingCommon.SHOCKWAVE_RANGE.get();
         for (var player : level.players()) {

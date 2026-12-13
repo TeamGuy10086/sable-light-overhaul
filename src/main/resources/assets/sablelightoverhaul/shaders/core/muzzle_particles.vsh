@@ -32,9 +32,10 @@ void main() {
         sloGas=4;
         if(gl_Position.w>0.0) gl_Position.z=min(gl_Position.z,gl_Position.w*0.999999);
     }
+    if ((UV2.x&15)==8 && (UV2.y&15)==11) sloGas=5;
     sloGasPos = vec3(0.0);
     sloGasParams = vec4(0.0);
-    if (sloGas == 1) {
+    if(sloGas==5){vertexColor=Color;} else if (sloGas == 1) {
         float q = float(((UV2.x & 65535) >> 4)-2048);
         sloGasPos = vec3(UV0,sign(q)*(exp2(abs(q)/128.0)-1.0));
         sloGasParams = vec4(Color.r,exp2((Color.g-0.5)*16.0),Color.b,float(UV2.y & 65535)*64.0/65535.0);

@@ -15,6 +15,7 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 public final class SmoothboreMuzzleDebug {
     private SmoothboreMuzzleDebug(){}
     @SubscribeEvent public static void register(RegisterClientCommandsEvent event){
+        if (!Boolean.getBoolean("slo.enableTestControls")) return;
         event.getDispatcher().register(Commands.literal("slosmoothbore")
             .executes(ctx->fire(1)).then(Commands.argument("diameter",DoubleArgumentType.doubleArg(.02,8))
                 .executes(ctx->fire(DoubleArgumentType.getDouble(ctx,"diameter")))));

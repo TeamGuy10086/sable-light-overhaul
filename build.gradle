@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.147'
 }
 group = 'dev.sablelightoverhaul'
-version = '0.1.767'
+version = '0.4.0'
 base { archivesName = 'sable-light-overhaul' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
 neoForge {
@@ -71,7 +71,7 @@ dependencies {
     // AFN (Create: Advanced Frequency Network) is optional: its channel API is compile-only, and every
     // reference to it sits behind a presence check in dev.sablelightoverhaul.lighting.channel.
     compileOnly files('libs/afn.jar')
-    compileOnly files('libs/iris.jar')
+    compileOnly files('libs/iris.jar', 'libs/sodium.jar', 'libs/fabric-renderer-api.jar')
     compileOnly files('libs/healthbar-api.jar', 'libs/wolfmisc.jar')
     compileOnly files(providers.gradleProperty('healthbarMissileApiJar').orElse('../wolfs-mobs/libs/sable-healthbar-0.8.223-api.jar'))
     // LDLib2 is the page toolkit Synaxis uses; it stays optional, so this is compile-only.
@@ -86,9 +86,13 @@ dependencies {
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
 tasks.named('test') { useJUnitPlatform() }
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
 tasks.named('build') {
     doLast {
-        if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+        if (project.hasProperty('deployAfterBuild') && System.getProperty('os.name').toLowerCase().contains('windows')) {
             def deployment = providers.exec {
                 workingDir rootDir
                 commandLine 'pwsh', '-NoProfile', '-File', 'tools/deploy-after-build.ps1'

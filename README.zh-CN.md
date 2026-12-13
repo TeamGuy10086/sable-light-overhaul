@@ -6,7 +6,7 @@
 
 SLO 包含可配置的炮口烟雾、扬尘、曳光、爆炸、照明弹和灯具，提供专用光影适配及无光影光照后端。通过 **F9** 管理特效、装置和预算；界面、物品名称和描述支持中英文。
 
-**开发里程碑 0.1.763 · 2026-12-04。** [基线、验证及兼容说明](documentation/milestones/0.1.763.md)。这是已实装版本的源码检查点，不是新的公开发行版；最近公开发行版仍为 **0.3.4（内部 0.1.717）**，既有下载链接继续对应该发行版。
+**0.4.0 发布候选。** [更新说明](documentation/releases/CHANGELOG-0.4.0.zh-CN.md)。
 
 本里程碑归档了完整等离子束公开接口、独立导弹热发射/筒尾排气、可配置下洗生成器及旋翼样式、数学弹模型与同帧尾端、共享烟分辨率预算，以及 Iris 采样器重复注册修复。普通 CBC 炮弹/机炮弹默认不补模型；导弹/火箭与显式请求的折翼 HE、钢针按提供方模型及 LOD 策略显示。
 
@@ -66,13 +66,15 @@ SLO 包含可配置的炮口烟雾、扬尘、曳光、爆炸、照明弹和灯�
 
 ## 光影适配
 
-请从原作者处下载原包，再使用[发行页面](https://github.com/TeamGuy10086/sable-light-overhaul/releases/tag/v0.3.4)的对应 **Windows x64 离线补丁工具**。SLO 不提供完整光影包下载。
+请从原作者处下载原包，再使用[发行页面](https://github.com/TeamGuy10086/sable-light-overhaul/releases)的对应 **Windows x64 离线补丁工具**。SLO 不提供完整光影包下载。
 
 | 补丁工具 | 支持的原包 |
 | --- | --- |
 | Photon | [voxy-support 固定快照 ba11ae2](https://github.com/sixthsurge/photon/archive/ba11ae2ad9d506c3a2fd9ca10c317be259b94d69.zip)，作者 [SixthSurge](https://modrinth.com/shader/photon-shader) |
-| Complementary | [Unbound r5.8.1](https://www.complementary.dev/shaders/)，也支持通过 Euphoria 自身安装器生成的 [Euphoria Patches 1.9.3](https://www.euphoriapatches.com/) 版本 |
+| Complementary | [Unbound r5.8.1](https://www.complementary.dev/shaders/) |
+| Complementary-Euphoria | Unbound r5.8.1 + [Euphoria Patches 1.9.3](https://www.euphoriapatches.com/) |
 | Mellow | [v3.5](https://modrinth.com/shader/mellow/version/3.5)，作者 TheCMK |
+| Sundial | [Sundial Lite 1.2.0](https://github.com/GeForceLegend/Sundial-Lite) |
 
 选择原版 ZIP 或解压目录，指定新的输出 ZIP。工具校验源码指纹，拒绝不支持或已修改的输入，并校验输出；修改文件名不能绕过版本检查，不覆盖原包或已有输出。命令行使用及重新构建见[补丁工具说明](tools/patcher/README.md)。
 

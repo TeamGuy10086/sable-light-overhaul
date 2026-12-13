@@ -108,6 +108,7 @@ public final class MuzzleParticleLayer {
             0.0F));
     }
     private static void prepare() {
+        if(IrisCompat.isolatedParticleBridge())RenderSystem.setShader(IrisCompat::effectParticleShader);
         if (!IrisCompat.shaderPackInUse() && shader != null) RenderSystem.setShader(() -> shader);
         if (!IrisCompat.shaderPackInUse()) applyGasShape();
         RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);

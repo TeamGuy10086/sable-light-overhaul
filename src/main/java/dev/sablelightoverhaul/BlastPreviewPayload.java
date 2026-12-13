@@ -74,11 +74,29 @@ public record BlastPreviewPayload(ResourceLocation dimension, Kind kind, Vec3 or
             BlastPreviewPayload.CODEC.map(Impact::new, Impact::visual);
 
         static void broadcast(ServerLevel level, Kind kind, Vec3 center, Vec3 origin, Vec3 direction, float power, int color) {
-            var packet = new Impact(new BlastPreviewPayload(level.dimension().location(), kind, origin, direction, power, color));
+            broadcast(level, kind, center, origin, direction, power, color, null);
+        }
+
+        static void broadcast(ServerLevel level, Kind kind, Vec3 center, Vec3 origin, Vec3 direction, float power, int color, ExplosionVisualStyles.Style style) {
+            var visual = new BlastPreviewPayload(level.dimension().location(), kind, origin, direction, power, color);
+            var packet = new Impact(visual);
             double rangeSquared = visualRangeSquared();
             for (var viewer : level.players()) {
-                if (Math.min(viewer.distanceToSqr(center), viewer.distanceToSqr(origin)) <= rangeSquared && viewer.connection.hasChannel(TYPE)) {
-                    SloNetwork.sendToPlayer(viewer, packet);
+                if (Math.min(viewer.distanceToSqr(center), viewer.distanceToSqr(origin)) <= rangeSquared) {
+                    if(style!=null&&style.geometryCountScale()!=1&&viewer.connection.hasChannel(GeometryImpactPayload.TYPE)){
+                        var impact=new StyledImpactPayload(visual,style.groundHeight(),style.groundAngle());
+                        SloNetwork.sendToPlayer(viewer,new GeometryImpactPayload(new ScaledFireballPayload(impact,style.fireballScale()),style.geometryCountScale()));
+                        continue;
+                    }
+                    if (style != null && style.fireballScale() != 1 && viewer.connection.hasChannel(ScaledFireballPayload.TYPE)) {
+                        var impact = new StyledImpactPayload(visual,style.groundHeight(),style.groundAngle());
+                        SloNetwork.sendToPlayer(viewer,new ScaledFireballPayload(impact,style.fireballScale()));
+                        continue;
+                    }
+                    int delivery = StyledImpactPayload.delivery(style != null, viewer.connection.hasChannel(StyledImpactPayload.TYPE), viewer.connection.hasChannel(TYPE));
+                    if (delivery == 2)
+                        SloNetwork.sendToPlayer(viewer, new StyledImpactPayload(visual, style.groundHeight(), style.groundAngle()));
+                    else if (delivery == 1) SloNetwork.sendToPlayer(viewer, packet);
                 }
             }
         }

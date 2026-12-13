@@ -48,6 +48,7 @@ final class LauncherVentSmokeParticle extends TextureSheetParticle {
   if(epoch!=ClientFlashes.visualEpoch()||!ClientFlashes.effectsEnabled())return;
   double seconds=(age+partial)/20.;alpha=(float)LauncherVentModel.opacity(seconds,life);
   float size=(float)(diameter*smokeScale()*sizeBias*LauncherVentModel.radius(seconds));quadSize=size;
+        if(ThermalVision.enabled() && (age+partial)/20. >= (profile!=null&&profile.hotExhaust()?AaHotLaunchModel.arrival(axialSpeed,profile.reachDistance())+.18:.10))return;
   if(!MuzzleParticleLayer.ribbonReady()){rCol=.82f;gCol=.83f;bCol=.84f;super.render(out,camera,partial);return;}
   if(SmokeResolution.capture(this,profile!=null&&profile.groundNormal()!=null?8:16))return;
   float rotation=oRoll+(roll-oRoll)*partial;

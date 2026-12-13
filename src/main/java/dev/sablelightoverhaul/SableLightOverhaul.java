@@ -19,6 +19,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 
 @Mod(SableLightOverhaul.ID)
 public final class SableLightOverhaul {
+    public static Runnable thermalToggle = () -> {};
     public static final String ID = "sablelightoverhaul";
     public static Consumer<dev.sablelightoverhaul.lighting.DownwashBlockEntity> downwashTicker = emitter -> {};
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
@@ -120,6 +121,8 @@ public final class SableLightOverhaul {
         bus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
             event.enqueueWork(HealthbarServerBridge::installAutocannonFeed));
     }
+    public static Consumer<ScaledFireballPayload> scaledFireballReceiver = payload -> {};
+    public static Consumer<StyledImpactPayload> styledImpactReceiver = payload -> {};
     public static Consumer<BlastPreviewPayload> blastPreviewReceiver = payload -> {};
     public static Consumer<BlastPreviewPayload.Approach> blastApproachReceiver = payload -> {};
     public static Consumer<InterceptionPayload> interceptionReceiver = payload -> {};
@@ -131,6 +134,10 @@ public final class SableLightOverhaul {
         downwash.playToClient(dev.sablelightoverhaul.lighting.DownwashSettingsPayload.TYPE,dev.sablelightoverhaul.lighting.DownwashSettingsPayload.CODEC,(p,c)->c.enqueueWork(()->downwashSettingsReceiver.accept(p)));
         downwash.playToServer(dev.sablelightoverhaul.lighting.DownwashSettingsPayload.Apply.TYPE,dev.sablelightoverhaul.lighting.DownwashSettingsPayload.Apply.CODEC,(p,c)->c.enqueueWork(()->{if(c.player() instanceof net.minecraft.server.level.ServerPlayer player)dev.sablelightoverhaul.lighting.DownwashSettingsPayload.apply(player,p.data());}));
         var blastPreview = event.registrar("1").optional();
+        blastPreview.playToClient(ScaledFireballPayload.TYPE, ScaledFireballPayload.CODEC,
+            (payload, context) -> context.enqueueWork(() -> scaledFireballReceiver.accept(payload)));
+        blastPreview.playToClient(StyledImpactPayload.TYPE, StyledImpactPayload.CODEC,
+            (payload, context) -> context.enqueueWork(() -> styledImpactReceiver.accept(payload)));
         blastPreview.playToClient(InterceptionPayload.TYPE, InterceptionPayload.CODEC,
             (payload, context) -> context.enqueueWork(() -> interceptionReceiver.accept(payload)));
         blastPreview.playToClient(InterceptionPayload.Sized.TYPE, InterceptionPayload.Sized.CODEC,

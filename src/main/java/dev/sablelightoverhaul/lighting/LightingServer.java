@@ -19,6 +19,8 @@ public final class LightingServer {
  private static final Map<ServerPlayer,SourcePayload> sent=new WeakHashMap<>();
  @SubscribeEvent public static void tick(LevelTickEvent.Post event){
   if(!(event.getLevel() instanceof ServerLevel level)||level.getGameTime()%5!=0)return;
+  // Sable blueprint/plot restoration bypasses per-block placement callbacks.
+  if(level.getGameTime()%40==0&&net.neoforged.fml.ModList.get().isLoaded("sable"))SableGenerators.reconcile(level);
   // Anything a blast queued for the far LOD is marked and written here, one scan after the blocks were
   // actually removed, so a client that re-asks cannot be served the pre-crater column.
   dev.sablelightoverhaul.voxy.VoxyLodNudger.drain(level);

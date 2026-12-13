@@ -14,6 +14,8 @@ public final class LightingBlocks {
  public static final DeferredRegister<Block> BLOCKS=DeferredRegister.create(Registries.BLOCK,SableLightOverhaul.ID);
  public static final DeferredRegister<Item> ITEMS=DeferredRegister.create(Registries.ITEM,SableLightOverhaul.ID);
  public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES=DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE,SableLightOverhaul.ID);
+ public static final DeferredHolder<Item,Item> THERMAL_TEST=ITEMS.register("thermal_test",
+  () -> new dev.sablelightoverhaul.ThermalTestItem(lore(new Item.Properties().stacksTo(1),"sablelightoverhaul.thermal.lore")));
  public static final DeferredHolder<Block,DownwashBlock> DOWNWASH=BLOCKS.register("downwash_generator",DownwashBlock::new);
  public static final DeferredHolder<Item,Item> DOWNWASH_ITEM=ITEMS.register("downwash_generator",
   () -> new BlockItem(DOWNWASH.get(),lore(new Item.Properties(),"sablelightoverhaul.downwash.lore")));

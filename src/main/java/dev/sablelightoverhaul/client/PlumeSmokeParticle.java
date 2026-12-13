@@ -76,6 +76,7 @@ public final class PlumeSmokeParticle extends WindborneParticle implements Track
         return birthSize*(nativeStyle?MuzzleGasModel.nativeSmokeGrowth(progress):MuzzleGasModel.smokeGrowth(progress,data.expansion()));
     }
     @Override public void render(com.mojang.blaze3d.vertex.VertexConsumer out,net.minecraft.client.Camera camera,float partialTick) {
+        if (ThermalVision.enabled() && slo$heat() <= 0) return;
         if(alpha>0 && SmokeResolution.capture(this))return;
         // Cached mode retains a soft three-lobe field and scene lighting on one quad.
         // The legacy procedural path remains available for visual comparison.

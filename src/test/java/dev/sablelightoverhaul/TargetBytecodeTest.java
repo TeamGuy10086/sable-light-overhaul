@@ -15,11 +15,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class TargetBytecodeTest {
     /**
      * The Iris bridge is deliberate and requested, but it must stay a contained, optional,
-     * compile-only integration: Iris linkage may appear only in these two classes, and the retired
+     * compile-only integration: Iris linkage may appear only in the listed bridge classes, and the retired
      * emission uniform must never come back.
      */
     private static final java.util.Set<String> IRIS_BRIDGE_CLASSES = java.util.Set.of(
             "dev/sablelightoverhaul/client/IrisMuzzleBridge.class",
+            "dev/sablelightoverhaul/client/MeteorSky.class",
+            "dev/sablelightoverhaul/client/ThermalPassBudget.class",
+            "dev/sablelightoverhaul/mixin/ThermalFinalSourceMixin.class",
+            "dev/sablelightoverhaul/mixin/ThermalHistoryUniformMixin.class",
+            "dev/sablelightoverhaul/mixin/ThermalIrisBlockMetadataMixin.class",
+            "dev/sablelightoverhaul/mixin/ThermalPassFilterMixin.class",
+            // Optional Photon TAA adapter; ThermalVision calls it only behind the Iris bridge gate.
+            "dev/sablelightoverhaul/client/ThermalJitter.class",
             "dev/sablelightoverhaul/mixin/IrisUniformMixin.class",
             // The sampler half of the same bridge: the vanilla light field has to be a dynamic 3D sampler, and
             // a SamplerHolder is only available where Iris builds its samplers, not where it builds its

@@ -8,6 +8,8 @@ cbc.jar                 Create: Big Cannons 5.11.7
 sable.jar               Sable integration API
 sable-companion.jar     Sable companion / Sable Hostile integration API
 iris.jar                Iris integration API
+sodium.jar              Sodium 0.8.13 renderer API used by metadata mixins
+fabric-renderer-api.jar Fabric renderer API matching the Sodium integration
 healthbar-api.jar       Sable Healthbar integration API
 wolfmisc.jar            Wolf's Misc integration API
 afn.jar                 Create: Advanced Frequency Network integration API

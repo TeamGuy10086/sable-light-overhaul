@@ -6,7 +6,7 @@ Lighting, cannon effects and distant rendering for Create: Big Cannons on Minecr
 
 SLO adds configurable muzzle smoke, dust, tracers, explosions, flares and lights, with dedicated shader adapters and a shader-free lighting backend. Configure effects, devices and budgets through **F9**. Interface labels, item names and descriptions support English and Simplified Chinese.
 
-**Development milestone 0.1.763 · 2026-12-04.** See the [baseline, verification and compatibility notes](documentation/milestones/0.1.763.md). This is a source checkpoint of the deployed build, not a new public release. The latest public release remains **0.3.4 (internal 0.1.717)**; existing download links still refer to that release.
+**0.4.0 release candidate.** [Release notes](documentation/releases/CHANGELOG-0.4.0.en.md).
 
 This milestone consolidates the public plasma-beam lifecycle, independent missile hot-launch and canister exhaust effects, configurable downwash generators and rotor styles, mathematical projectile models with shared render-time tail anchors, smoke-resolution budgets, and the Iris sampler-registration fix. Ordinary CBC shell/autocannon body supplementation defaults off; missiles/rockets and explicitly requested fin-HE/needle bodies follow provider-owned models and LOD policy.
 
@@ -66,13 +66,15 @@ Select the appropriate lighting backend in **F9 → Lights → Lighting backend*
 
 ## Shader compatibility
 
-Download originals from their authors, then use the matching **Windows x64 offline patcher** from the [releases](https://github.com/TeamGuy10086/sable-light-overhaul/releases/tag/v0.3.4). SLO does not distribute complete shader packs.
+Download originals from their authors, then use the matching **Windows x64 offline patcher** from the [releases](https://github.com/TeamGuy10086/sable-light-overhaul/releases). SLO does not distribute complete shader packs.
 
 | Patcher | Supported original |
 | --- | --- |
 | Photon | [voxy-support snapshot `ba11ae2`](https://github.com/sixthsurge/photon/archive/ba11ae2ad9d506c3a2fd9ca10c317be259b94d69.zip), by [SixthSurge](https://modrinth.com/shader/photon-shader) |
-| Complementary | [Unbound r5.8.1](https://www.complementary.dev/shaders/), optionally with [Euphoria Patches 1.9.3](https://www.euphoriapatches.com/) installed by its own installer |
+| Complementary | [Unbound r5.8.1](https://www.complementary.dev/shaders/) |
+| Complementary-Euphoria | Unbound r5.8.1 + [Euphoria Patches 1.9.3](https://www.euphoriapatches.com/) |
 | Mellow | [v3.5](https://modrinth.com/shader/mellow/version/3.5), by TheCMK |
+| Sundial | [Sundial Lite 1.2.0](https://github.com/GeForceLegend/Sundial-Lite) |
 
 Select an original ZIP or extracted directory and a new output ZIP. The patcher checks source fingerprints, rejects unsupported or modified inputs, and verifies the result. Renaming a different version will not bypass validation. The input and existing outputs are never overwritten. See the [patcher guide](tools/patcher/README.md) for CLI use and rebuilding.
 

@@ -11,6 +11,7 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 public final class MissileSmokeCommand {
     private MissileSmokeCommand(){}
     @SubscribeEvent public static void register(RegisterClientCommandsEvent e){
+        if (!Boolean.getBoolean("slo.enableTestControls")) return;
         var root=Commands.literal("slomissilesmoke").executes(c->{c.getSource().sendSuccess(()->Component.literal(MissileSmokeMesh.stats()),false);return 1;});
         for(String shape:new String[]{"straight","curve"})root.then(Commands.literal(shape).executes(c->{
             boolean ok=MissileSmokeMesh.demo(shape.equals("curve"));

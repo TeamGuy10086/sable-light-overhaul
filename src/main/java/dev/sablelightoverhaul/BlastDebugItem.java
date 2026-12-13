@@ -38,7 +38,7 @@ public final class BlastDebugItem extends Item {
     private static final WeakHashMap<ServerLevel, ArrayList<Approaching>> APPROACHES = new WeakHashMap<>();
     private static final WeakHashMap<ServerLevel, List<BuriedImpact>> BURIED_IMPACTS = new WeakHashMap<>();
 
-    private record BuriedImpact(Vec3 center, float power, List<Outlet> outlets, int destroyed) {
+    private record BuriedImpact(Vec3 center, float power, List<Outlet> outlets, int destroyed, float actualPower, ExplosionVisualStyles.Style style) {
         void send(ServerLevel level) {
             Outlet opening = firstOpenOutlet(outlets, center, (from, to) -> clearPath(level, from, to));
             Outlet outlet = opening == null ? outlets.getFirst() : opening;
@@ -46,7 +46,7 @@ public final class BlastDebugItem extends Item {
             int color = opening == null ? outlet.color
                 : BlastPreviewPayload.ventDustColor(outlet.color, center.distanceTo(outlet.point));
             BlastPreviewPayload.Impact.broadcast(level, BlastPreviewPayload.Kind.BURIED,
-                center, outlet.point, axis, power, BlastPreviewPayload.withDustHeight(color, power, destroyed));
+                center, outlet.point, axis, power, BlastPreviewPayload.withDustHeight(color, actualPower, destroyed), style);
         }
     }
 
@@ -301,8 +301,13 @@ public final class BlastDebugItem extends Item {
     }
 
     static void sendImpactVisual(dev.sablelightoverhaul.api.EffectApi.ImpactEvent impact, net.minecraft.world.level.Explosion explosion) {
-        float power = explosion.radius();
-        if (!Float.isFinite(power) || power < BlastPreviewPayload.Impact.MIN_POWER
+        sendImpactVisual(impact, explosion, null);
+    }
+
+    static void sendImpactVisual(dev.sablelightoverhaul.api.EffectApi.ImpactEvent impact, net.minecraft.world.level.Explosion explosion, ExplosionVisualStyles.Style style) {
+        float actualPower = explosion.radius();
+        float power = style == null ? actualPower : style.power();
+        if (!Float.isFinite(actualPower) || actualPower < BlastPreviewPayload.Impact.MIN_POWER
             || !(impact.level() instanceof ServerLevel level)) return;
         Vec3 center = impact.center();
         var kind = switch (impact.hitClass()) {
@@ -315,7 +320,7 @@ public final class BlastDebugItem extends Item {
             // Capture surface colors before block removal, then check connectivity after the blast.
             List<Outlet> outlets = captureGroundOutlets(level, center);
             java.util.function.IntConsumer queue = destroyed -> BURIED_IMPACTS.computeIfAbsent(level, ignored -> new ArrayList<>())
-                .add(new BuriedImpact(center, power, outlets, destroyed));
+                .add(new BuriedImpact(center, power, outlets, destroyed, actualPower, style));
             if (explosion instanceof BlastDamageTracking tracking) tracking.slo$afterBlockDestruction(queue);
             else queue.accept(-1);
             return;
@@ -324,9 +329,9 @@ public final class BlastDebugItem extends Item {
             : kind == BlastPreviewPayload.Kind.HULL && impact.direction() != null ? impact.direction() : Vec3.ZERO;
         if (kind == BlastPreviewPayload.Kind.GROUND && explosion instanceof BlastDamageTracking tracking) {
             tracking.slo$afterBlockDestruction(destroyed -> BlastPreviewPayload.Impact.broadcast(level, kind,
-                center, center, direction, power, BlastPreviewPayload.withDustHeight(0, power, destroyed)));
+                center, center, direction, power, BlastPreviewPayload.withDustHeight(0, actualPower, destroyed), style));
         } else {
-            BlastPreviewPayload.Impact.broadcast(level, kind, center, center, direction, power, 0);
+            BlastPreviewPayload.Impact.broadcast(level, kind, center, center, direction, power, 0, style);
         }
     }
 

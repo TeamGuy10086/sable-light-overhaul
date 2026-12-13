@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$CbcJar, [string]$CbcatJar, [Parameter(Mandatory=$true)][string]$RplJar, [Parameter(Mandatory=$true)][string]$SableJar, [Parameter(Mandatory=$true)][string]$CreateJar, [Parameter(Mandatory=$true)][string]$CopycatsJar, [Parameter(Mandatory=$true)][string]$CopyfoxiesJar, [string]$WolfMiscJar, [string]$WorldEditJar)
+param([Parameter(Mandatory=$true)][string]$CbcJar, [string]$CbcatJar, [Parameter(Mandatory=$true)][string]$RplJar, [Parameter(Mandatory=$true)][string]$SableJar, [Parameter(Mandatory=$true)][string]$CreateJar, [Parameter(Mandatory=$true)][string]$CopycatsJar, [Parameter(Mandatory=$true)][string]$CopyfoxiesJar, [string]$WolfMiscJar, [string]$WorldEditJar, [string]$LdlibJar, [string]$SodiumJar, [string]$FabricRendererApiJar)
 $ErrorActionPreference = 'Stop'
 $expectedCbc = 'EA017AB94637032D039899D88404838D173FA0E6286657CAE6A6C3AF459E87CA'
 if ((Get-FileHash -LiteralPath $CbcJar -Algorithm SHA256).Hash -ne $expectedCbc) { throw 'CBC binary differs from the inspected attachment.' }
@@ -64,4 +64,11 @@ if ($LdlibJar) {
     } finally { $ldlib.Dispose() }
     if ((Get-FileHash (Join-Path $destination 'taffy.jar') -Algorithm SHA256).Hash -ne '3AE3B857CBB4392CCB3245778C9B7192522238CF66BD5AC413EAD4613FA80425') { throw 'Unexpected taffy binary.' }
     if ((Get-FileHash (Join-Path $destination 'yoga.jar') -Algorithm SHA256).Hash -ne 'BACD086489858CA9FCD438721C75373CE8DEAB5E9FEAD23425A42A16FE1DC9A7') { throw 'Unexpected yoga binary.' }
+}
+# Optional at runtime. These two jars are needed to compile the Sodium metadata mixins.
+if ($SodiumJar) {
+    Copy-Item -LiteralPath $SodiumJar -Destination (Join-Path $destination 'sodium.jar')
+}
+if ($FabricRendererApiJar) {
+    Copy-Item -LiteralPath $FabricRendererApiJar -Destination (Join-Path $destination 'fabric-renderer-api.jar')
 }
