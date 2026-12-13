@@ -70,11 +70,13 @@ SLO 包含可配置的炮口烟雾、扬尘、曳光、爆炸、照明弹和灯�
 
 | 补丁工具 | 支持的原包 |
 | --- | --- |
-| Photon | [voxy-support 固定快照 ba11ae2](https://github.com/sixthsurge/photon/archive/ba11ae2ad9d506c3a2fd9ca10c317be259b94d69.zip)，作者 [SixthSurge](https://modrinth.com/shader/photon-shader) |
-| Complementary | [Unbound r5.8.1](https://www.complementary.dev/shaders/) |
-| Complementary-Euphoria | Unbound r5.8.1 + [Euphoria Patches 1.9.3](https://www.euphoriapatches.com/) |
-| Mellow | [v3.5](https://modrinth.com/shader/mellow/version/3.5)，作者 TheCMK |
-| Sundial | [Sundial Lite 1.2.0](https://github.com/GeForceLegend/Sundial-Lite) |
+| Photon | [Photon v1.3b](https://modrinth.com/shader/photon-shader/version/gUv7fBPN) (推荐), [固定快照 ba11ae2](https://github.com/sixthsurge/photon/archive/ba11ae2ad9d506c3a2fd9ca10c317be259b94d69.zip) |
+| Complementary | [Unbound r5.8.1](https://modrinth.com/shader/complementary-unbound/version/VMHXIk50) |
+| Complementary-Euphoria | [Unbound r5.8.1](https://modrinth.com/shader/complementary-unbound/version/VMHXIk50) + [Euphoria Patches 1.9.3-r5.8.1](https://modrinth.com/mod/euphoria-patches/version/9Q9EA4jQ) |
+| Mellow | [Mellow 3.5](https://modrinth.com/shader/mellow/version/DmXr7SxM) |
+| Sundial | [Sundial Lite 1.2.0](https://modrinth.com/shader/sundial-lite/version/PjB08fPG) |
+
+Photon v1.3 和 v1.3a 也受支持。Photon v1.4 需要单独适配。Sundial 请下载 Modrinth 的发行 ZIP。Euphoria 请先用对应加载器的安装器生成组合光影，再把生成的光影包交给 Complementary-Euphoria 补丁器。
 
 选择原版 ZIP 或解压目录，指定新的输出 ZIP。工具校验源码指纹，拒绝不支持或已修改的输入，并校验输出；修改文件名不能绕过版本检查，不覆盖原包或已有输出。命令行使用及重新构建见[补丁工具说明](tools/patcher/README.md)。
 

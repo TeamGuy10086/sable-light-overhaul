@@ -56,6 +56,8 @@ def main():
     for family in config["families"]:
         manifest = {k: family[k] for k in ("family", "links")}
         manifest.update(release=config["release"], mod_version=config["mod_version"], schema=1)
+        if family.get("recommendation"):
+            manifest["recommendation"] = family["recommendation"]
         manifest["variants"] = [variant(**v) for v in family["variants"]]
         raw = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode()
         path = args.output / (family["family"] + ".json.gz")

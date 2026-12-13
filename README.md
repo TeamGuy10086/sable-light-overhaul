@@ -70,11 +70,13 @@ Download originals from their authors, then use the matching **Windows x64 offli
 
 | Patcher | Supported original |
 | --- | --- |
-| Photon | [voxy-support snapshot `ba11ae2`](https://github.com/sixthsurge/photon/archive/ba11ae2ad9d506c3a2fd9ca10c317be259b94d69.zip), by [SixthSurge](https://modrinth.com/shader/photon-shader) |
-| Complementary | [Unbound r5.8.1](https://www.complementary.dev/shaders/) |
-| Complementary-Euphoria | Unbound r5.8.1 + [Euphoria Patches 1.9.3](https://www.euphoriapatches.com/) |
-| Mellow | [v3.5](https://modrinth.com/shader/mellow/version/3.5), by TheCMK |
-| Sundial | [Sundial Lite 1.2.0](https://github.com/GeForceLegend/Sundial-Lite) |
+| Photon | [Photon v1.3b](https://modrinth.com/shader/photon-shader/version/gUv7fBPN) (recommended), [pinned snapshot ba11ae2](https://github.com/sixthsurge/photon/archive/ba11ae2ad9d506c3a2fd9ca10c317be259b94d69.zip) |
+| Complementary | [Unbound r5.8.1](https://modrinth.com/shader/complementary-unbound/version/VMHXIk50) |
+| Complementary-Euphoria | [Unbound r5.8.1](https://modrinth.com/shader/complementary-unbound/version/VMHXIk50) + [Euphoria Patches 1.9.3-r5.8.1](https://modrinth.com/mod/euphoria-patches/version/9Q9EA4jQ) |
+| Mellow | [Mellow 3.5](https://modrinth.com/shader/mellow/version/DmXr7SxM) |
+| Sundial | [Sundial Lite 1.2.0](https://modrinth.com/shader/sundial-lite/version/PjB08fPG) |
+
+Photon v1.3 and v1.3a also work. Photon v1.4 requires a separate adapter. For Sundial, use the Modrinth release ZIP. For Euphoria, first generate the combined shader pack with the Euphoria installer for your mod loader, then give that generated pack to the Complementary-Euphoria patcher.
 
 Select an original ZIP or extracted directory and a new output ZIP. The patcher checks source fingerprints, rejects unsupported or modified inputs, and verifies the result. Renaming a different version will not bypass validation. The input and existing outputs are never overwritten. See the [patcher guide](tools/patcher/README.md) for CLI use and rebuilding.
 
