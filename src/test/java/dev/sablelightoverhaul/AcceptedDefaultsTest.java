@@ -70,6 +70,8 @@ class AcceptedDefaultsTest {
             expected.put("particles.muzzle.bigCannon.thermalSmoke.densityDetail",3.0);
             expected.put("explosions.meshTrails",false);
             expected.put("explosions.impactVisual.enabled", true);
+            expected.put("explosions.impactVisual.embercloud", true);
+            expected.put("explosions.impactVisual.emberQuality", .5);
             expected.put("explosions.impactVisual.groundDustColumnChance", .20);
             expected.put("explosions.impactVisual.buriedColumnCount", 4);
             expected.put("explosions.impactVisual.fireTicks", 12);

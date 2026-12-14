@@ -1864,6 +1864,8 @@
   "sablelightoverhaul.text.56740a46d6eb3f3e": "Photon Advanced 大炮热烟画质与性能平衡。默认50，宽高至少减半，重叠多时用四分之一。左侧允许原分辨率，右侧逐步允许八分之一和十六分之一。0固定原分辨率，100固定宽高各十六分之一。",
   "sablelightoverhaul.text.19d3c42582866087": "Photon Advanced 大炮热烟画质与性能平衡。默认50，宽高至少减半，重叠多时用四分之一。左侧允许原分辨率，右侧逐步允许八分之一和十六分之一。0固定原分辨率，100固定宽高各十六分之一。\n Default: 50\n Range: 0 ~ 100",
   "sablelightoverhaul.text.429ac0720e6a5e9c": "CBC 高爆视觉",
+  "sablelightoverhaul.config.key.explosions.impactVisual.embercloud": "体积爆炸（Embercloud）",
+  "sablelightoverhaul.config.key.explosions.impactVisual.emberQuality": "多发体积爆炸画质",
   "sablelightoverhaul.config.key.explosions.impactVisual.enabled": "重做大型爆炸特效",
   "sablelightoverhaul.text.f267849f6052f6e6": "为威力至少为 6 的爆炸启用 SLO 特效。启用时使用网格冲击波。",
   "sablelightoverhaul.config.key.explosions.impactVisual.fireTicks": "火球发光时长",

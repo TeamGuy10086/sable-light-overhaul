@@ -1864,6 +1864,8 @@
   "sablelightoverhaul.text.56740a46d6eb3f3e": "At the default of 50, Photon halves both dimensions or uses quarter dimensions under heavy overlap. Move left to allow full resolution, or right to allow eighth and sixteenth dimensions. 0 locks full resolution and 100 locks sixteenth dimensions.",
   "sablelightoverhaul.text.19d3c42582866087": "At the default of 50, Photon halves both dimensions or uses quarter dimensions under heavy overlap. Move left to allow full resolution, or right to allow eighth and sixteenth dimensions. 0 locks full resolution and 100 locks sixteenth dimensions.\n Default: 50\n Range: 0 ~ 100",
   "sablelightoverhaul.text.429ac0720e6a5e9c": "CBC HE visuals",
+  "sablelightoverhaul.config.key.explosions.impactVisual.embercloud": "Volumetric explosions (Embercloud)",
+  "sablelightoverhaul.config.key.explosions.impactVisual.emberQuality": "Overlapping explosion quality",
   "sablelightoverhaul.config.key.explosions.impactVisual.enabled": "Large explosion visual replacement",
   "sablelightoverhaul.text.f267849f6052f6e6": "Use SLO visuals for explosions with power of at least 6, and use mesh shockwaves while enabled.",
   "sablelightoverhaul.config.key.explosions.impactVisual.fireTicks": "Fireball luminous duration",

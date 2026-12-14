@@ -124,93 +124,98 @@ public final class ImpactExplosionSmoke extends Particle {
         double dustChance = ImpactExplosionConfig.groundDustColumnChance.get();
         boolean raisedDust = dustChance >= 1 || (dustChance > 0 && random.nextDouble() < dustChance);
 
-        float fireAlpha = ImpactExplosionConfig.fireOpacity.get().floatValue();
-        if (fireAlpha > 0) {
-            double sizeVariation = .80 + .25 * random.nextDouble();
-            double fireSize = fireballScale * 2.8 * baseScale * BlastVisualScale.fireball(power) * ImpactExplosionConfig.fireRadius.get() * sizeVariation;
-            int duration = ImpactExplosionConfig.fireTicks.get();
-            int coldDuration = ImpactExplosionConfig.fireSmokeTicks.get();
-            int count = scaledCount(ImpactExplosionConfig.fireCount.get(), density);
-            double turn = random.nextDouble() * TAU;
-            // Keep a little variation within the broad, medium-height silhouette.
-            double shape = random.nextDouble();
-            double clusterLift = fireSize * (1.16 + .24 * shape) * (lateral ? .76 : 1)
-                * ImpactExplosionConfig.groundFireballLift.get();
-            double clusterWidth = fireSize * (1.26 - .18 * shape) * (lateral ? 1.18 : 1)
-                * ImpactExplosionConfig.groundFireballWidth.get();
-            float fireExpansion = ImpactExplosionConfig.groundFireballExpansion.get().floatValue();
-            int stemCount = scaledCount(2 + random.nextInt(2),particleCountFactor(power));
-            for (int i = 0; i < count; i++) {
-                double angle = turn + TAU * (i + .35 * random.nextDouble()) / count;
-                Vec3 outward = new Vec3(Math.cos(angle), 0, Math.sin(angle));
-                double offset = i == 0 ? 0 : clusterWidth * (.045 + .035 * random.nextDouble());
-                double height = fireSize * (.05 + .03 * random.nextDouble());
-                Vec3 center = base.add(outward.scale(offset)).add(0, height, 0);
-                double thrust = .90 + .10 * random.nextDouble();
-                Vec3 travel = outward.scale(clusterWidth * (.085 + .055 * random.nextDouble()))
-                    .add(opening.scale(clusterWidth * .55)).add(0, clusterLift * thrust, 0);
-                float radius = (float)(clusterWidth * (.32 + .10 * random.nextDouble()));
-                int hotDuration = Math.max(2, (int)Math.round(duration * (.95 + .10 * random.nextDouble())));
-                int ticks = hotDuration + Math.max(2, (int)(coldDuration * (.85 + .30 * random.nextDouble())));
-                var lobe = new ImpactExplosionSmoke(level, center, travel, outward, radius, fireAlpha,
-                    fireExpansion, ticks, true, ground, 1, light);
-                lobe.clusterRiseTicks = Math.max(6, duration);
-                lobe.luminousTicks = hotDuration;
-                lobe.slowHotRoll = ground;
-                lobe.frontLoadedRise = ground;
-                if (i == 0) {
-                    // Only the central lobe releases the stem, sampling the real path as it rises.
-                    lobe.stemPuffs = stemCount;
-                    lobe.nextStemTick = Math.max(1, (int)Math.round(lobe.clusterRiseTicks * .08));
-                    lobe.stemInterval = Math.max(1, (int)Math.round(lobe.clusterRiseTicks * .44 / Math.max(1,stemCount - 1)));
+        if (!ClientFlashes.effectsEnabled()) return false;
+        boolean volume = Embercloud.offer(level, base, (float)(power * fireballScale * ImpactExplosionConfig.fireRadius.get()),
+                null, Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, 0, 0, .5f);
+        if (!volume) {
+            float fireAlpha = ImpactExplosionConfig.fireOpacity.get().floatValue();
+            if (fireAlpha > 0) {
+                double sizeVariation = .80 + .25 * random.nextDouble();
+                double fireSize = fireballScale * 2.8 * baseScale * BlastVisualScale.fireball(power) * ImpactExplosionConfig.fireRadius.get() * sizeVariation;
+                int duration = ImpactExplosionConfig.fireTicks.get();
+                int coldDuration = ImpactExplosionConfig.fireSmokeTicks.get();
+                int count = scaledCount(ImpactExplosionConfig.fireCount.get(), density);
+                double turn = random.nextDouble() * TAU;
+                // Keep a little variation within the broad, medium-height silhouette.
+                double shape = random.nextDouble();
+                double clusterLift = fireSize * (1.16 + .24 * shape) * (lateral ? .76 : 1)
+                    * ImpactExplosionConfig.groundFireballLift.get();
+                double clusterWidth = fireSize * (1.26 - .18 * shape) * (lateral ? 1.18 : 1)
+                    * ImpactExplosionConfig.groundFireballWidth.get();
+                float fireExpansion = ImpactExplosionConfig.groundFireballExpansion.get().floatValue();
+                int stemCount = scaledCount(2 + random.nextInt(2),particleCountFactor(power));
+                for (int i = 0; i < count; i++) {
+                    double angle = turn + TAU * (i + .35 * random.nextDouble()) / count;
+                    Vec3 outward = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+                    double offset = i == 0 ? 0 : clusterWidth * (.045 + .035 * random.nextDouble());
+                    double height = fireSize * (.05 + .03 * random.nextDouble());
+                    Vec3 center = base.add(outward.scale(offset)).add(0, height, 0);
+                    double thrust = .90 + .10 * random.nextDouble();
+                    Vec3 travel = outward.scale(clusterWidth * (.085 + .055 * random.nextDouble()))
+                        .add(opening.scale(clusterWidth * .55)).add(0, clusterLift * thrust, 0);
+                    float radius = (float)(clusterWidth * (.32 + .10 * random.nextDouble()));
+                    int hotDuration = Math.max(2, (int)Math.round(duration * (.95 + .10 * random.nextDouble())));
+                    int ticks = hotDuration + Math.max(2, (int)(coldDuration * (.85 + .30 * random.nextDouble())));
+                    var lobe = new ImpactExplosionSmoke(level, center, travel, outward, radius, fireAlpha,
+                        fireExpansion, ticks, true, ground, 1, light);
+                    lobe.clusterRiseTicks = Math.max(6, duration);
+                    lobe.luminousTicks = hotDuration;
+                    lobe.slowHotRoll = ground;
+                    lobe.frontLoadedRise = ground;
+                    if (i == 0) {
+                        // Only the central lobe releases the stem, sampling the real path as it rises.
+                        lobe.stemPuffs = stemCount;
+                        lobe.nextStemTick = Math.max(1, (int)Math.round(lobe.clusterRiseTicks * .08));
+                        lobe.stemInterval = Math.max(1, (int)Math.round(lobe.clusterRiseTicks * .44 / Math.max(1,stemCount - 1)));
+                    }
+                    mc.particleEngine.add(lobe);
                 }
-                mc.particleEngine.add(lobe);
             }
-        }
 
-        int smokeCount = scaledCount(ImpactExplosionConfig.smokeCount.get(), density);
-        float smokeAlpha = ImpactExplosionConfig.smokeOpacity.get().floatValue();
-        double angleOffset = random.nextDouble() * TAU;
-        int shoulderCount = Math.max(1, (smokeCount + 2) / 3);
-        int outerCount = Math.max(0, smokeCount - shoulderCount);
-        int fastPhase = ground && outerCount > 0 ? random.nextInt(Math.min(4, outerCount)) : -1;
-        double smokeSize = ImpactExplosionConfig.smokeRadius.get();
-        float expansion = ImpactExplosionConfig.smokeExpansion.get().floatValue();
-        double spread = ImpactExplosionConfig.smokeSpread.get();
-        double rise = ImpactExplosionConfig.smokeRise.get();
-        float pushSpeed = ImpactExplosionConfig.smokePushSpeed.get().floatValue();
-        float fadeStart = ImpactExplosionConfig.smokeFadeStart.get().floatValue();
-        for (int i = 0; smokeAlpha > 0 && i < smokeCount; i++) {
-            // The inner shoulders fill the gaps as the faster ground skirt moves out.
-            boolean shoulder = i < shoulderCount;
-            int count = shoulder ? shoulderCount : smokeCount - shoulderCount;
-            int index = shoulder ? i : i - shoulderCount;
-            // Interleave faster puffs with the regular skirt so the front still has gaps and depth.
-            boolean fast = !shoulder && index % 4 == fastPhase;
-            double angle = angleOffset + TAU * ((index + .8 * random.nextDouble()) / count + (shoulder ? .07 : 0));
-            Vec3 outward = groundSpread(angle, opening);
-            double variation = random.nextDouble();
-            float radius = (float)(scale * smokeSize * (shoulder ? 2.7 + variation : 2.05 + 1.05 * variation));
-            double birthRadius = scale * (shoulder ? .2 + .75 * random.nextDouble() : .8 + .75 * random.nextDouble());
-            double distance = scale * spread * (shoulder ? 1.0 + 1.25 * random.nextDouble() : 2.9 + 2.6 * random.nextDouble());
-            double lift = scale * rise * (shoulder ? 1.45 : ground ? .55 : 1.0) * (.6 + random.nextDouble());
-            double height = random.nextDouble();
-            double birthY = radius * (ground ? (shoulder ? .35 + .29 * height : .32 + .25 * height)
-                : height - (shoulder ? .30 : .52));
-            double localFloor = ground ? floorBelow(level, base.add(outward.scale(birthRadius)).add(0, .55, 0), 1.35) : Double.NaN;
-            double groundOffset = Double.isFinite(localFloor) ? Math.max(0, localFloor - base.y) : 0;
-            Vec3 center = base.add(outward.scale(birthRadius)).add(0, birthY + groundOffset, 0);
-            int ticks = Math.max(2, (int)(ImpactExplosionConfig.smokeTicks.get() * (.82 + .34 * random.nextDouble())));
-            Vec3 travel = outward.scale(distance).add(0, lift, 0);
-            var puff = new ImpactExplosionSmoke(level, center, travel, outward, radius, smokeAlpha,
-                expansion * (fast ? .48f : 1), ticks, false, ground, fast ? 1.65f : 1, light);
-            puff.pushSpeed = pushSpeed * (fast ? 1.60f : 1);
-            puff.fadeStart = fadeStart;
-            mc.particleEngine.add(puff);
-        }
+            int smokeCount = scaledCount(ImpactExplosionConfig.smokeCount.get(), density);
+            float smokeAlpha = ImpactExplosionConfig.smokeOpacity.get().floatValue();
+            double angleOffset = random.nextDouble() * TAU;
+            int shoulderCount = Math.max(1, (smokeCount + 2) / 3);
+            int outerCount = Math.max(0, smokeCount - shoulderCount);
+            int fastPhase = ground && outerCount > 0 ? random.nextInt(Math.min(4, outerCount)) : -1;
+            double smokeSize = ImpactExplosionConfig.smokeRadius.get();
+            float expansion = ImpactExplosionConfig.smokeExpansion.get().floatValue();
+            double spread = ImpactExplosionConfig.smokeSpread.get();
+            double rise = ImpactExplosionConfig.smokeRise.get();
+            float pushSpeed = ImpactExplosionConfig.smokePushSpeed.get().floatValue();
+            float fadeStart = ImpactExplosionConfig.smokeFadeStart.get().floatValue();
+            for (int i = 0; smokeAlpha > 0 && i < smokeCount; i++) {
+                // The inner shoulders fill the gaps as the faster ground skirt moves out.
+                boolean shoulder = i < shoulderCount;
+                int count = shoulder ? shoulderCount : smokeCount - shoulderCount;
+                int index = shoulder ? i : i - shoulderCount;
+                // Interleave faster puffs with the regular skirt so the front still has gaps and depth.
+                boolean fast = !shoulder && index % 4 == fastPhase;
+                double angle = angleOffset + TAU * ((index + .8 * random.nextDouble()) / count + (shoulder ? .07 : 0));
+                Vec3 outward = groundSpread(angle, opening);
+                double variation = random.nextDouble();
+                float radius = (float)(scale * smokeSize * (shoulder ? 2.7 + variation : 2.05 + 1.05 * variation));
+                double birthRadius = scale * (shoulder ? .2 + .75 * random.nextDouble() : .8 + .75 * random.nextDouble());
+                double distance = scale * spread * (shoulder ? 1.0 + 1.25 * random.nextDouble() : 2.9 + 2.6 * random.nextDouble());
+                double lift = scale * rise * (shoulder ? 1.45 : ground ? .55 : 1.0) * (.6 + random.nextDouble());
+                double height = random.nextDouble();
+                double birthY = radius * (ground ? (shoulder ? .35 + .29 * height : .32 + .25 * height)
+                    : height - (shoulder ? .30 : .52));
+                double localFloor = ground ? floorBelow(level, base.add(outward.scale(birthRadius)).add(0, .55, 0), 1.35) : Double.NaN;
+                double groundOffset = Double.isFinite(localFloor) ? Math.max(0, localFloor - base.y) : 0;
+                Vec3 center = base.add(outward.scale(birthRadius)).add(0, birthY + groundOffset, 0);
+                int ticks = Math.max(2, (int)(ImpactExplosionConfig.smokeTicks.get() * (.82 + .34 * random.nextDouble())));
+                Vec3 travel = outward.scale(distance).add(0, lift, 0);
+                var puff = new ImpactExplosionSmoke(level, center, travel, outward, radius, smokeAlpha,
+                    expansion * (fast ? .48f : 1), ticks, false, ground, fast ? 1.65f : 1, light);
+                puff.pushSpeed = pushSpeed * (fast ? 1.60f : 1);
+                puff.fadeStart = fadeStart;
+                mc.particleEngine.add(puff);
+            }
 
+        }
         Vec3 burst = base.add(0, ground ? .42 * scale : 0, 0);
-        ExplosionTrailMesh.spawnImpact(base.add(0, .25 * scale, 0), power, ground,
+        if (!volume) ExplosionTrailMesh.spawnImpact(base.add(0, .25 * scale, 0), power, ground,
             scaledCount(ImpactExplosionConfig.trailCount.get(), density * .5), opening);
         throwSparks(level, burst, scale, dimensionFactor, density, false);
         throwDebris(level, burst, scale, dimensionFactor, density, BlastPreviewPayload.Kind.GROUND, Vec3.ZERO, geometryCountScale);
@@ -283,6 +288,12 @@ public final class ImpactExplosionSmoke extends Particle {
         boolean interception = payload.kind() == BlastPreviewPayload.Kind.INTERCEPTION;
         boolean airburst = payload.kind() == BlastPreviewPayload.Kind.AIR;
         Vec3 axis = hull ? payload.direction().normalize() : Vec3.ZERO;
+        var form = hull ? AirEffect.Form.HULL : interception ? AirEffect.Form.INTERCEPT : AirEffect.Form.AIR;
+        Vec3 normal = hull ? axis : new Vec3(0, 1, 0);
+        if (Embercloud.offer(level, origin, (float)(power * fireballScale * ImpactExplosionConfig.fireRadius.get()),
+                form, Vec3.ZERO, hull ? axis.scale(-1) : payload.direction(), normal,
+                geometryFragments ? geometryCountScale * density * ImpactExplosionConfig.debrisCount.get() / 8 : 0,
+                sparkStreaks ? density * ImpactExplosionConfig.sparkCount.get() / 14 : 0, .5f)) return;
         var random = level.random;
         int light = level.hasChunkAt(BlockPos.containing(origin))
             ? LevelRenderer.getLightColor(level, BlockPos.containing(origin)) : LightTexture.pack(0, 15);
@@ -359,6 +370,14 @@ public final class ImpactExplosionSmoke extends Particle {
         boolean near = detail == InterceptionStyle.Detail.NEAR;
         var pos = BlockPos.containing(origin);
         int light = near && level.hasChunkAt(pos) ? LevelRenderer.getLightColor(level, pos) : LightTexture.pack(5, 15);
+        double fraction = detail.fragments / 6.0;
+        if (MissileSmokeMesh.available(level) && Embercloud.offer(level, origin,
+                style.explosive() ? payload.power() : 4 * style.hullScale(),
+                style.explosive() ? AirEffect.Form.INTERCEPT : AirEffect.Form.BREAKUP,
+                payload.incomingMotion().scale(20), payload.incomingMotion(), new Vec3(0, 1, 0),
+                fraction * ImpactExplosionConfig.debrisCount.get() / 8,
+                fraction * ImpactExplosionConfig.sparkCount.get() / 14,
+                (float)missileFragmentMaximum(style.hullScale(), fragmentDiameter))) return;
         throwMissileFragments(level, origin, payload.incomingMotion(), style.hullScale(), fragmentDiameter, style.metalColor(), detail);
 
         if (!MissileSmokeMesh.available(level)) return;

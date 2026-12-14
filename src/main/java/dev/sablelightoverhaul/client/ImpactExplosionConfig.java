@@ -4,7 +4,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class ImpactExplosionConfig {
     private static final String PREFIX = "explosions.impactVisual.";
-    static ModConfigSpec.BooleanValue enabled;
+    static ModConfigSpec.BooleanValue enabled, embercloud;
+    static ModConfigSpec.DoubleValue emberQuality;
     static ModConfigSpec.DoubleValue minimumPowerParticleFraction;
     static ModConfigSpec.IntValue fireTicks, fireSmokeTicks, fireCount, smokeCount, smokeTicks, trailCount, buriedColumnCount, buriedColumnTicks, trailTicks,
         sparkCount, sparkTicks, debrisCount, debrisTicks, debrisTailTicks;
@@ -29,6 +30,9 @@ final class ImpactExplosionConfig {
     static void define(ModConfigSpec.Builder b) {
         enabled = b.comment("Use SLO visuals for explosions with power of at least 6, and use mesh shockwaves while enabled.")
             .define(PREFIX + "enabled", true);
+        embercloud = b.comment("Use volumetric explosions instead of legacy particles.")
+            .define(PREFIX + "embercloud", true);
+        emberQuality = decimal(b, "emberQuality", "Volume quality under overlapping explosions.", .5, 0, 1);
         minimumPowerParticleFraction=decimal(b,"minimumPowerParticleFraction",
             "Particle count fraction at minimum explosion power 6. Default 0.6 (60%), range 0.1 to 1.0. Counts increase linearly to full at power 24 and stay full above 24. Applies before particle quality and type modifiers to fireballs, main smoke, dust columns, debris and sparks; positive counts round upward. 1 disables power-based count reduction.",.6,.1,1);
         fireTicks = integer(b, "fireTicks", "How long the fireball stays luminous, in ticks.", 12, 2, 120);
