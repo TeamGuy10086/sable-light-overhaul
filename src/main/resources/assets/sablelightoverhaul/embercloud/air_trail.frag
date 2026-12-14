@@ -24,23 +24,34 @@ void main(){
         else hi=min(hi,front);
     }
     if(hi<=lo)discard;
+    bool dust=data.z<0.;
+    float theta=dust?-data.z-10.:0.;
+    mat2 spin=mat2(cos(theta),sin(theta),-sin(theta),cos(theta));
     vec4 sum=vec4(0.);
     float stepT=(hi-lo)/9.;
     for(int i=0;i<9;i++){
         vec3 p=off+rd*(lo+(float(i)+.5)*stepT);
         vec3 q=p*3.3+vec3(0.,-clock*1.8,data.w);
         float z=n(q)+.52*n(q*2.1)+.27*n(q*4.21);
+        if(dust){
+            q=3.4*p/data.x;
+            q.xy=spin*q.xy;
+            q+=vec3(data.w,-clock*.84,data.w*.37);
+            vec3 warp=q*.54;
+            q+=vec3(n(warp),n(warp+14.),n(warp-11.))*.95;
+            z=2.15*(n(q)*.54+n(q*2.13)*.27+n(q*4.31)*.14+n(q*8.67)*.075+n(q*17.4)*.04);
+        }
         float r=length(p)/data.x;
         float dens=smoothstep(.0,.53,.79-r+.49*z);
         float light=clamp(.47+dot(normalize(vec3(-.68,.8,.21)),p)/data.x*.66-.32*z,0.,1.);
         vec3 ash=mix(vec3(.066,.066,.082),vec3(.64,.625,.60),light);
-        float glow=data.z*max(.0,1.25-r+z);
+        float glow=max(0.,data.z)*max(.0,1.25-r+z);
         vec3 rgb=ash*ambient+vec3(2.7,.83,.08)*glow+vec3(1.,1.,.6)*smoothstep(.85,1.35,glow);
         if(thermal){
             dens*=smoothstep(.04,.45,glow);
             rgb=vec3(.95);
         }
-        float A=1.-exp(-dens*stepT*data.y*tailAlpha/data.x);
+        float A=1.-exp(-dens*stepT*data.y*(dust?1.:tailAlpha)/data.x);
         sum+=(1.-sum.a)*vec4(rgb*A,A);
     }
     color=sum;

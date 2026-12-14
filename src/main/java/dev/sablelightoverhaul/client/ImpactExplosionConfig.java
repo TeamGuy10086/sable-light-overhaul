@@ -8,7 +8,7 @@ final class ImpactExplosionConfig {
     static ModConfigSpec.DoubleValue emberQuality;
     static ModConfigSpec.DoubleValue minimumPowerParticleFraction;
     static ModConfigSpec.IntValue fireTicks, fireSmokeTicks, fireCount, smokeCount, smokeTicks, trailCount, buriedColumnCount, buriedColumnTicks, trailTicks,
-        sparkCount, sparkTicks, debrisCount, debrisTicks, debrisTailTicks;
+        sparkCount, sparkTicks, airDebrisLimit, debrisCount, debrisTicks, debrisTailTicks;
     static ModConfigSpec.DoubleValue fireRadius, fireOpacity, smokeRadius, smokeSpread, smokeRise,
         smokeExpansion, smokeOpacity, trailWidth, trailReach, trailOpacity,
         sparkWidth, sparkLength, sparkSpeed, debrisSize, debrisSpeed;
@@ -84,6 +84,7 @@ final class ImpactExplosionConfig {
         sparkWidth = decimal(b, "sparkWidth", "Thin spark width multiplier.", 1.0, .1, 4);
         sparkLength = decimal(b, "sparkLength", "Thin spark length multiplier.", 1.0, .1, 4);
         sparkSpeed = decimal(b, "sparkSpeed", "Thin spark launch speed multiplier.", 1.0, 0, 4);
+        airDebrisLimit = integer(b, "airDebrisLimit", "Maximum fragments from actual blocks removed in one air or hull explosion.", 32, 0, 96);
         debrisCount = integer(b, "debrisCount", "Number of tumbling fragments at full particle density.", 8, 0, 96);
         debrisTicks = integer(b, "debrisTicks", "Lifetime of tumbling fragments in ticks.", 18, 2, 80);
         debrisSize = decimal(b, "debrisSize", "Tumbling fragment size multiplier.", 1.0, .1, 4);

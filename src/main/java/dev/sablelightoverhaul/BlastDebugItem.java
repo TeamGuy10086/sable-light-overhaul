@@ -287,10 +287,10 @@ public final class BlastDebugItem extends Item {
         }
         Vec3 axis = shot.kind == BlastPreviewPayload.Kind.GROUND
             ? surfaceOpening(level, shot.center, shot.normal) : shot.normal;
-        if (shot.kind == BlastPreviewPayload.Kind.GROUND && event.getExplosion() instanceof BlastDamageTracking tracking) {
+        if (shot.kind != BlastPreviewPayload.Kind.INTERCEPTION && event.getExplosion() instanceof BlastDamageTracking tracking) {
             tracking.slo$afterBlockDestruction(destroyed -> {
                 BlastPreviewPayload.broadcast(level, shot.kind, shot.center, axis, shot.power,
-                    BlastPreviewPayload.withDustHeight(0, shot.power, destroyed));
+                    BlastPreviewPayload.destruction(shot.kind, shot.power, destroyed));
                 reportFired(shot);
             });
         } else {
@@ -327,9 +327,9 @@ public final class BlastDebugItem extends Item {
         }
         Vec3 direction = kind == BlastPreviewPayload.Kind.GROUND ? surfaceOpening(level, center, UP)
             : kind == BlastPreviewPayload.Kind.HULL && impact.direction() != null ? impact.direction() : Vec3.ZERO;
-        if (kind == BlastPreviewPayload.Kind.GROUND && explosion instanceof BlastDamageTracking tracking) {
+        if (explosion instanceof BlastDamageTracking tracking) {
             tracking.slo$afterBlockDestruction(destroyed -> BlastPreviewPayload.Impact.broadcast(level, kind,
-                center, center, direction, power, BlastPreviewPayload.withDustHeight(0, actualPower, destroyed), style));
+                center, center, direction, power, BlastPreviewPayload.destruction(kind, actualPower, destroyed), style));
         } else {
             BlastPreviewPayload.Impact.broadcast(level, kind, center, center, direction, power, 0, style);
         }

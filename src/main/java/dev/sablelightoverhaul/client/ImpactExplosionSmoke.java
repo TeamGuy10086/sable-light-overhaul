@@ -127,7 +127,8 @@ public final class ImpactExplosionSmoke extends Particle {
         if (!ClientFlashes.effectsEnabled()) return false;
         boolean volume = Embercloud.offer(level, base, power,
                 EmberScale.ground(power) * fireballScale * ImpactExplosionConfig.fireRadius.get(),
-                null, Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, 0, 0, .5f);
+                AirEffect.Form.GROUND, Vec3.ZERO, Vec3.ZERO, new Vec3(0,1,0),
+                ImpactExplosionConfig.debrisCount.get()>0 && geometryCountScale>0 ? 1 : 0, 0, .27f);
         if (!volume) {
             float fireAlpha = ImpactExplosionConfig.fireOpacity.get().floatValue();
             if (fireAlpha > 0) {
@@ -223,7 +224,7 @@ public final class ImpactExplosionSmoke extends Particle {
         if (raisedDust) {
             int jets = scaledCount(ImpactExplosionConfig.buriedColumnCount.get(), density);
             Vec3 vent = opening.scale(.45).add(0, 1, 0).normalize();
-            spawnDustCurtain(level, base, vent, scale, jets, 0, DustCurtain.GROUND, dustHeight, groundHeight, groundAngle);
+            spawnDustCurtain(level, base, vent, scale, jets, 0, DustCurtain.GROUND, dustHeight, groundHeight, groundAngle, volume);
         }
         return true;
     }
@@ -294,8 +295,9 @@ public final class ImpactExplosionSmoke extends Particle {
         if (Embercloud.offer(level, origin, power,
                 EmberScale.air(power,form) * fireballScale * ImpactExplosionConfig.fireRadius.get(),
                 form, Vec3.ZERO, hull ? axis.scale(-1) : payload.direction(), normal,
-                geometryFragments ? geometryCountScale * density * ImpactExplosionConfig.debrisCount.get() / 8 : 0,
-                sparkStreaks ? density * ImpactExplosionConfig.sparkCount.get() / 14 : 0, .5f)) return;
+                geometryFragments && ImpactExplosionConfig.debrisCount.get()>0
+                    ? geometryCountScale * (interception ? density * ImpactExplosionConfig.debrisCount.get() / 8 : 1) : 0,
+                sparkStreaks ? density * ImpactExplosionConfig.sparkCount.get() / 14 : 0, .5f,payload.removedBlocks())) return;
         var random = level.random;
         int light = level.hasChunkAt(BlockPos.containing(origin))
             ? LevelRenderer.getLightColor(level, BlockPos.containing(origin)) : LightTexture.pack(0, 15);
@@ -523,10 +525,10 @@ public final class ImpactExplosionSmoke extends Particle {
 
     private static void spawnDustCurtain(ClientLevel level, Vec3 origin, Vec3 direction, double scale, int count,
                                          int color, DustCurtain curtain, double dustHeight) {
-        spawnDustCurtain(level, origin, direction, scale, count, color, curtain, dustHeight, 1, 1);
+        spawnDustCurtain(level, origin, direction, scale, count, color, curtain, dustHeight, 1, 1, false);
     }
 
-    private static void spawnDustCurtain(ClientLevel level, Vec3 origin, Vec3 direction, double scale, int count, int color, DustCurtain curtain, double dustHeight, double groundHeight, double groundAngle) {
+    private static void spawnDustCurtain(ClientLevel level, Vec3 origin, Vec3 direction, double scale, int count, int color, DustCurtain curtain, double dustHeight, double groundHeight, double groundAngle, boolean volume) {
         float opacity = ImpactExplosionConfig.buriedColumnOpacity.get().floatValue();
         if (count <= 0 || opacity <= 0 || dustHeight <= 0) return;
         var random = level.random;
@@ -588,9 +590,27 @@ public final class ImpactExplosionSmoke extends Particle {
                 puff.denseDustColumn = true;
                 if (branch == 0 && (i == 0 || i == puffs - 1) && ExtraConfig.EFFECTS_DEBUG.get()) puff.dustTraceSample = i;
                 puff.fadeStart = fadeStart;
-                engine.add(puff);
+                // Overlap consecutive spheres at full extension, including narrow tips.
+                if(volume) {
+                    puff.columnMinRadius=(float)(spacing*.82*Math.min(1.,width));
+                    Embercloud.column(puff);
+                }
+                else engine.add(puff);
             }
         }
+    }
+
+    private float columnMinRadius;
+
+    void volumeColumn(AirDraw draw, Vec3 eye, double partial) {
+        if(age<0 || !isAlive())return;
+        double elapsed=age+partial, progress=Math.clamp(elapsed/lifetime,0.,1.);
+        float alpha=opacity*(1-smooth(fadeStart,1,progress));
+        if(alpha<=.001f)return;
+        Vec3 world=new Vec3(xo+(x-xo)*partial,yo+(y-yo)*partial,zo+(z-zo)*partial);
+        float rotation=initialRoll+rollSpeed*(float)dustColumnMotion.rollSeconds(elapsed,lifetime);
+        float reach=(float)Math.clamp(elapsed/dustColumnMotion.launchTicks(),0.,1.);
+        draw.column(world,eye,Math.max(size(progress)*1.28f,columnMinRadius*reach),alpha,dustTint,seed,rotation);
     }
 
     // Time and velocities are expressed in game ticks. Both phases share the same handoff velocity.

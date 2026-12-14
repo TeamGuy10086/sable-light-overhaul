@@ -6,7 +6,7 @@ import net.minecraft.world.phys.Vec3;
 /** Client-side event. Velocity is in blocks per second, direction points into the hit. */
 public final class AirEffect {
     public enum Form {
-        AIR(0,38,0,3.67), HULL(42,370,0,4.2), INTERCEPT(18,170,2,3.85), BREAKUP(36,265,6,4.55);
+        AIR(0,38,0,3.67), HULL(0,370,0,4.2), INTERCEPT(4,85,3,3.85), BREAKUP(36,265,8,4.55), GROUND(8,0,8,0);
         final int boxes,sparks,trails;
         final double radius;
         Form(int b,int s,int t,double r){boxes=b;sparks=s;trails=t;radius=r;}
@@ -16,6 +16,23 @@ public final class AirEffect {
     final Form form;
     final Vec3 normal;
     final Piece[] pieces;
+    final float[] wakeSizes;
+    static int blockCount(int destroyed,int limit,Random rng) {
+        int count=0;
+        for(int i=0;i<destroyed && count<limit;i++) count+=1+rng.nextInt(4);
+        return Math.min(count,limit);
+    }
+
+    float fragmentSize(int i,float setting) {
+        float size=diameter*setting;
+        return switch(form) {
+            case INTERCEPT -> Math.min(.22f, size*.38f);
+            case AIR,HULL -> Math.min(.29f, size*.43f);
+            case GROUND -> Math.min(.48f, size);
+            case BREAKUP -> Math.min(.65f, size)*wakeSizes[i];
+        };
+    }
+
     final EmberFragment[] bodies;
     final Spark[] sparks;
     final double scale;
@@ -75,20 +92,46 @@ public final class AirEffect {
         return best;
     }
     AirEffect(Form form,float power,Vec3 velocity,Vec3 incoming,Vec3 outward,Vec3 view,long seed, double fragments, double sparkScale, float diameter){
+        this(form,power,velocity,incoming,outward,view,seed,fragments,sparkScale,diameter,0,0);
+    }
+    AirEffect(Form form,float power,Vec3 velocity,Vec3 incoming,Vec3 outward,Vec3 view,long seed,
+              double fragments,double sparkScale,float diameter,int destroyed,int limit){
         this.diameter=diameter;
         this.form=form;
         this.seed=seed;
-        scale=Math.sqrt(Math.clamp(power,1,12)/4.);
+        scale=Math.sqrt(Math.clamp(power,1,form==Form.GROUND?32:12)/4.);
         Vec3 direction=incoming.normalize();
         normal=outward.lengthSqr()<1.e-7?direction.scale(-1):outward.normalize();
         Vec3 drift=velocity.scale(1/(1+velocity.length()/36));
         Vec3 bias=plane(direction,normal);
         Random r=new Random(seed);
-        pieces=new Piece[(int)Math.round(form.boxes*Math.clamp(fragments,0.,1.))];
+        double ratio=Math.clamp(fragments,0.,1.);
+        int count=switch(form) {
+            case AIR,HULL -> (int)Math.round(blockCount(destroyed,limit,r)*ratio);
+            case GROUND -> (int)Math.round((4+r.nextInt(5))*ratio);
+            case INTERCEPT -> ratio==0 ? 0 : Math.max(form.trails,(int)Math.round(18*.20*ratio));
+            case BREAKUP -> ratio==0 ? 0 : Math.max(form.trails,(int)Math.round(form.boxes*ratio));
+        };
+        pieces=new Piece[count];
+        wakeSizes=new float[count];
+        double yaw=r.nextDouble()*Math.PI*2;
+        int first=r.nextInt(8), second=(first+1+r.nextInt(7))%8;
         bodies=new EmberFragment[pieces.length];
         sparks=new Spark[(int)Math.ceil(form.sparks*Math.clamp(sparkScale,0.,1.))];
         for(int i=0;i<pieces.length;i++){
-            Vec3 v=i<form.trails?trail(r,drift,bias,view.normalize(),i):scatter(r,drift,bias,false);
+            Vec3 v;
+            wakeSizes[i]=1;
+            if(form==Form.GROUND) {
+                double az=yaw+2*Math.PI*(i+.72*r.nextDouble())/count;
+                double lift=Math.toRadians(24+49*r.nextDouble());
+                v=new Vec3(Math.cos(az)*Math.cos(lift),Math.sin(lift),Math.sin(az)*Math.cos(lift))
+                        .scale((13+8*r.nextDouble())*scale);
+                wakeSizes[i]=.62f+.35f*r.nextFloat();
+            } else {
+                v=i<form.trails?trail(r,drift,bias,view.normalize(),i):scatter(r,drift,bias,false);
+                if(form==Form.BREAKUP && i<form.trails)
+                    wakeSizes[i]=i==first || i==second ? 1.35f+.35f*r.nextFloat() : .46f+.77f*r.nextFloat();
+            }
             pieces[i]=new Piece(v,random(r).scale(2),random(r).scale(5),
                 .18f+r.nextFloat()*.36f,r.nextDouble()*.065,.6+.4*r.nextDouble());
         }

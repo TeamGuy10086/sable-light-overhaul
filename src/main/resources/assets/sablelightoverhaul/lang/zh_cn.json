@@ -1940,6 +1940,7 @@
   "sablelightoverhaul.text.4a8490a916e6b632": "细线火星长度倍率。\n Default: 1.0\n Range: 0.1 ~ 4.0",
   "sablelightoverhaul.config.key.explosions.impactVisual.sparkSpeed": "细线火星速度",
   "sablelightoverhaul.text.be4419a1a427c5da": "细线火星初速倍率。\n Default: 1.0\n Range: 0.0 ~ 4.0",
+  "sablelightoverhaul.config.key.explosions.impactVisual.airDebrisLimit": "空爆与船体命中碎片上限",
   "sablelightoverhaul.config.key.explosions.impactVisual.debrisCount": "翻滚碎片数量",
   "sablelightoverhaul.text.d7cc3fc62c815b49": "粒子密度为全部时，翻滚碎片的数量。\n Default: 8\n Range: 0 ~ 96",
   "sablelightoverhaul.config.key.explosions.impactVisual.debrisTicks": "翻滚碎片寿命",

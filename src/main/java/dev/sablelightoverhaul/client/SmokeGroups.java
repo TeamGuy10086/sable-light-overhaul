@@ -42,7 +42,7 @@ final class SmokeGroups {
         for(int k=0;k<n;k++){
             int i=order[k],anchor=-1;
             var b=bursts.get(i);
-            if(b.air()!=null)continue;
+            if(b.air()!=null && b.air().form!=AirEffect.Form.GROUND)continue;
             double nearest=Double.POSITIVE_INFINITY;
             for(int j=0;j<k;j++){
                 int a=order[j];

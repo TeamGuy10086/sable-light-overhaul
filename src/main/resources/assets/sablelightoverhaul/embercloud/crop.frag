@@ -11,6 +11,23 @@ vec4 tap(vec2 p,vec2 invSize){
     return texture(layer,clamp(p,rect.xy+.5,rect.xy+rect.zw-.5)*invSize);
 }
 uniform bool thermal, hdr;
+uniform sampler2D volumeDepth;
+uniform mat4 inverseVP;
+uniform bool hasSurface;
+// A terrain silhouette behind the volume is not a discontinuity in the smoke.
+// Keep the regular reconstruction kernel when all four rays hit smoke in front.
+bool foreground(vec2 local,vec4 bounds,float z){
+    if(!hasSurface)return false;
+    vec4 hit=inverseVP*vec4(uv*2.-1.,z*2.-1.,1.);
+    float distanceToScene=length(hit.xyz/hit.w);
+    vec2 base=floor(local-.5);
+    for(int i=0;i<4;i++){
+        vec2 cell=clamp(base+vec2(i%2,i/2),vec2(0.),bounds.zw-1.);
+        float d=texelFetch(volumeDepth,ivec2(bounds.xy+cell),0).r;
+        if(d+.1>=distanceToScene)return false;
+    }
+    return true;
+}
 void reconstruct(){
     float z=texture(fullDepth,uv).r;
     vec2 local=uv*rect.zw;
@@ -20,21 +37,19 @@ void reconstruct(){
         vec2 e=vec2(1.5,filtered?2.5:1.5)/rect.zw+.5/vec2(textureSize(fullDepth,0));
         float back=max(max(texture(fullDepth,uv+e).r,texture(fullDepth,uv-e).r),
                        max(texture(fullDepth,uv+vec2(e.x,-e.y)).r,texture(fullDepth,uv+vec2(-e.x,e.y)).r));
-        if(back-z>.0006){
-            vec2 cell=min(floor(local),rect.zw-1.);
-            vec2 center=(cell+.5)/rect.zw;
-            if(abs(texture(fullDepth,center).r-z)<=.0006){
-                color=texelFetch(layer,ivec2(rect.xy+cell),0);
-                return;
-            }
-            // A low-res ray can miss the platform but smoke can still lie in
-            // front of it. Reconstruct only from rays hitting the same surface.
+        if(back-z>.0006 && !foreground(local,rect,z)){
+            // Renormalize every matching ray. Never switch to a single nearest
+            // texel at the outline: that exposes the 2x2 march jitter pattern.
             vec2 base=floor(local-.5);
             vec4 sum=vec4(0.);
             float weight=0.;
             for(int i=0;i<4;i++){
                 vec2 c=clamp(base+vec2(i%2,i/2),vec2(0.),rect.zw-1.);
-                if(abs(texture(fullDepth,(c+.5)/rect.zw).r-z)>.0006)continue;
+                if(abs(texture(fullDepth,(c+.5)/rect.zw).r-z)>.0006){
+                    if(!hasSurface)continue;
+                    vec4 hit=inverseVP*vec4(uv*2.-1.,z*2.-1.,1.);
+                    if(texelFetch(volumeDepth,ivec2(rect.xy+c),0).r+.1>=length(hit.xyz/hit.w))continue;
+                }
                 vec2 w=1.-abs(local-(c+.5));
                 float k=w.x*w.y;
                 sum+=k*texelFetch(layer,ivec2(rect.xy+c),0);

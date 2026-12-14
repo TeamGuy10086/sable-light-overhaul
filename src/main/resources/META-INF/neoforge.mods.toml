@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="sablelightoverhaul"
-version="0.4.0-ember.4"
+version="0.4.0-ember.5"
 displayName="Sable Light Overhaul"
 description='''Dynamic cannon lighting, particles, configurable lamps and shader-pack lighting for Minecraft 1.21.1. Advanced mode requires a matching shader patch.'''
 [[mixins]]

@@ -61,24 +61,34 @@ final class AirDraw {
             glDrawArraysInstanced(GL_TRIANGLES,0,vertices,data.remaining()/stride);
         }
     }
-    final Batch cubes=new Batch("cube",16*42,"center spin tint hot diameter",3,3,3,1,1);
+    final Batch cubes=new Batch("cube",16*96,"center spin tint hot diameter",3,3,3,1,1);
     final Batch sparks=new Batch("spark",16*370,"tail head width energy",3,3,1,1);
-    final Batch smoke=new Batch("trail",16*6*190,"center radius weight heat phase lightRgb",3,1,1,1,1,3);
+    final Batch smoke=new Batch("trail",16*(8*190+256),"center radius weight heat phase lightRgb",3,1,1,1,1,3);
     final float[] info=new float[64];
     final int surface=glGenTextures();
     int w,h;
     record Puff(Vec3 p,float radius,float density,float heat,float phase, float r,float g,float b) {}
     final float[] wake=new float[6];
     final ArrayList<Puff> puffs=new ArrayList<>();
+    void column(Vec3 world,Vec3 eye,float radius,float opacity,int tint,int seed,float angle) {
+        EmberLighting.sample(world,wake,0);
+        // Negative heat encodes rotation for cold dust, separate from trail opacity.
+        puffs.add(new Puff(world.subtract(eye),radius,opacity*2.45f,-10-angle%6.284f,seed,
+            wake[0]*((tint>>16)&255)/118f,wake[1]*((tint>>8)&255)/118f,wake[2]*(tint&255)/118f));
+    }
     void upload(int program){glUniform4fv(glGetUniformLocation(program,"airInfo[0]"),info);}
     void row(int i,AirEffect a){
         int k=i*4;
-        info[k+3]=a==null?0:a.form.ordinal()+1;
+        info[k+3]=a==null || a.form==AirEffect.Form.GROUND ? 0 :a.form.ordinal()+1;
         if(a!=null){
             info[k]=(float)a.normal.x;info[k+1]=(float)a.normal.y;info[k+2]=(float)a.normal.z;
         }
     }
     void add(AirEffect a,Vec3 world,Vec3 center,double t,double q){
+        if(a.form==AirEffect.Form.GROUND && a.bodies.length>0) {
+            center=center.add(a.bodies[0].origin.subtract(world));
+            world=a.bodies[0].origin;
+        }
         for(int i=0;i<a.pieces.length;i++){
             var b=a.pieces[i];
             double age=t-b.delay();
@@ -96,7 +106,9 @@ final class AirDraw {
             }
             if(!burning)continue;
             if (ImpactExplosionConfig.smokeCount.get()==0 || ImpactExplosionConfig.smokeOpacity.get()==0) continue;
-            double step=.016*(2-q),life=2.95*b.life();
+            // Limit spacing near fast heads while preserving integrated density.
+            double step=Math.clamp(.46*a.scale*a.wakeSizes[i]/Math.max(1.,velocity.length()),.016,.016*(2-q));
+            double life=2.95*b.life();
             double early=Math.max(0,age-2.65),late=Math.min(body.stopped,Math.min(life,age));
             if(early>=late)continue;
             EmberLighting.sample(world.add(AirEffect.at(velocity,early,.92)),wake,0);
@@ -114,11 +126,11 @@ final class AirDraw {
                 double size=(.39+1.18*Math.pow(dt,.7))*(.99+.22*Math.sin(j*.73+i)+.18*Math.cos(j*.28+2*i));
                 double f=Math.pow(1-dt/2.65,1.32)*Math.pow(1-s/life,.76);
                 float u=(float)((s-early)/(late-early));
-                puffs.add(new Puff(p,(float)(size*a.scale),(float)(1.63*f*(.8+.28*Math.sin(j*.35+i))*(step/.016)/(1+dt*2.9)),
+                puffs.add(new Puff(p,(float)(size*a.scale*a.wakeSizes[i]),(float)(1.63*f*(.8+.28*Math.sin(j*.35+i))*(step/.016)/(1+dt*2.9)),
                     (float)(1.19*Math.exp(-dt*11)*f),i*3.57f,
                     wake[0]+u*(wake[3]-wake[0]),wake[1]+u*(wake[4]-wake[1]),wake[2]+u*(wake[5]-wake[2])));
             }
-            if(visible && age<life)puffs.add(new Puff(tip,(float)(.68*a.scale),1.42f,(float)(1.65*(1-age/life)),i*3.57f,wake[3],wake[4],wake[5]));
+            if(visible && age<life)puffs.add(new Puff(tip,(float)(.68*a.scale*a.wakeSizes[i]),1.42f,(float)(1.65*(1-age/life)),i*3.57f,wake[3],wake[4],wake[5]));
         }
         if(t<0 || t>=1.32 || a.sparks.length==0)return;
         float width=ImpactExplosionConfig.sparkWidth.get().floatValue();
@@ -136,6 +148,8 @@ final class AirDraw {
                double q,int width,int height,int fbo){
         cubes.data.clear();sparks.data.clear();smoke.data.clear();puffs.clear();
         for(var b:bursts)if(b.air()!=null)add(b.air(),b.pos(),b.pos().subtract(eye),(now-b.start())/20,q);
+        if(!ThermalVision.enabled())
+            for(var column:Embercloud.columns) column.volumeColumn(this,eye,now-Math.floor(now));
         puffs.sort(Comparator.comparingDouble(p->p.p.lengthSqr()));
         Matrix4f vp=new Matrix4f(inverse).invert();
         Vector3f right=inverse.transformDirection(new Vector3f(1,0,0)).normalize();

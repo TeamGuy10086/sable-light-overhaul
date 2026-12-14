@@ -16,6 +16,20 @@ public record BlastPreviewPayload(ResourceLocation dimension, Kind kind, Vec3 or
     private static final int SHALLOW_VENT = 1 << 24;
     private static final int DUST_HEIGHT_SHIFT = 25;
 
+    // AIR and HULL never use dust RGB. Keep old peers' zero and untagged colours inert.
+    private static final int REMOVED = 0x5a1e0000;
+    static int destruction(Kind kind,float power,int count) {
+        if (kind == Kind.GROUND) return withDustHeight(0,power,count);
+        if ((kind==Kind.AIR || kind==Kind.HULL) && count>0)
+            return REMOVED | Math.min(0xffff,count);
+        return 0;
+    }
+
+    public int removedBlocks() {
+        return (kind==Kind.AIR || kind==Kind.HULL) && (dustColor & 0xffff0000)==REMOVED
+            ? dustColor & 0xffff : 0;
+    }
+
     static int ventDustColor(int rgb, double outletDistance) {
         return (rgb & 0xFFFFFF) | (outletDistance <= 3.25 ? SHALLOW_VENT : 0);
     }

@@ -272,6 +272,8 @@ class CloudPass implements Embercloud.Renderer {
         int noise=glGetInteger(GL_TEXTURE_BINDING_3D);
         glActiveTexture(GL_TEXTURE2);
         int previousTable=glGetInteger(GL_TEXTURE_BINDING_2D);
+        glActiveTexture(GL_TEXTURE3);
+        int previousSurface=glGetInteger(GL_TEXTURE_BINDING_2D);
         try {
             // Keep a fading cluster on the coarse grid until the final wisps.
             int count=bursts.size();
@@ -333,6 +335,14 @@ class CloudPass implements Embercloud.Renderer {
             boolean cropped=filtered || activeWidth!=width || activeHeight!=height;
             int compose=cropped?crop:this.compose;
             glUseProgram(compose);
+            glUniform1i(glGetUniformLocation(compose,"hasSurface"),air!=null?1:0);
+            glUniform1i(glGetUniformLocation(compose,"volumeDepth"),3);
+            if(air!=null) {
+                glActiveTexture(GL_TEXTURE3);
+                glBindTexture(GL_TEXTURE_2D,air.surface);
+                glActiveTexture(GL_TEXTURE0);
+                glUniformMatrix4fv(glGetUniformLocation(compose,"inverseVP"),false,matrix);
+            }
             glUniform1i(glGetUniformLocation(compose,"hdr"),hdr!=0?1:0);
             if(cropped){
                 glUniform4f(glGetUniformLocation(compose,"rect"),left,bottom,activeWidth,activeHeight);
@@ -358,6 +368,8 @@ class CloudPass implements Embercloud.Renderer {
             glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
             glUseProgram(program);
             glBindVertexArray(array);
+            glActiveTexture(GL_TEXTURE3);
+            glBindTexture(GL_TEXTURE_2D,previousSurface);
             glActiveTexture(GL_TEXTURE2);
             glBindTexture(GL_TEXTURE_2D,previousTable);
             glActiveTexture(GL_TEXTURE1);

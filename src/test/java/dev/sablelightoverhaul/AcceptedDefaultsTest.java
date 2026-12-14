@@ -118,6 +118,7 @@ class AcceptedDefaultsTest {
             expected.put("explosions.impactVisual.sparkWidth", 1.0);
             expected.put("explosions.impactVisual.sparkLength", 1.0);
             expected.put("explosions.impactVisual.sparkSpeed", 1.0);
+            expected.put("explosions.impactVisual.airDebrisLimit", 32);
             expected.put("explosions.impactVisual.debrisCount", 8);
             expected.put("explosions.impactVisual.debrisTicks", 18);
             expected.put("explosions.impactVisual.debrisSize", 1.0);

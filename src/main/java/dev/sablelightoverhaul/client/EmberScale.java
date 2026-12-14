@@ -18,7 +18,7 @@ final class EmberScale {
                     case AIR -> 1.02 + .42 * Math.clamp((power - 6.) / 6., 0., 1.) + .37 * large(power);
                     case HULL -> 1.70;
                     case INTERCEPT -> .91;
-                    case BREAKUP -> throw new IllegalArgumentException("breakup uses hull size");
+                    case GROUND, BREAKUP -> throw new IllegalArgumentException("not an air fireball");
                 };
     }
 }

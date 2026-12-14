@@ -1940,6 +1940,7 @@
   "sablelightoverhaul.text.4a8490a916e6b632": "Thin spark length multiplier.\n Default: 1.0\n Range: 0.1 ~ 4.0",
   "sablelightoverhaul.config.key.explosions.impactVisual.sparkSpeed": "Line spark speed",
   "sablelightoverhaul.text.be4419a1a427c5da": "Thin spark launch speed multiplier.\n Default: 1.0\n Range: 0.0 ~ 4.0",
+  "sablelightoverhaul.config.key.explosions.impactVisual.airDebrisLimit": "Airburst and hull fragment limit",
   "sablelightoverhaul.config.key.explosions.impactVisual.debrisCount": "Tumbling fragment count",
   "sablelightoverhaul.text.d7cc3fc62c815b49": "Number of tumbling fragments at full particle density.\n Default: 8\n Range: 0 ~ 96",
   "sablelightoverhaul.config.key.explosions.impactVisual.debrisTicks": "Tumbling fragment lifetime",

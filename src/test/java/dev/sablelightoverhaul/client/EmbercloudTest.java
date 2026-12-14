@@ -12,18 +12,39 @@ class EmbercloudTest {
     }
 
     @Test void budgetsAndGates() {
-        int[] boxes={0,42,18,36}, tails={0,0,2,6};
+        int[] boxes={0,0,4,36,0}, tails={0,0,3,8,8};
         for (var form : AirEffect.Form.values()) {
             var full=event(form,1,1);
             assertEquals(.38f,full.diameter);
-            assertEquals(boxes[form.ordinal()],full.pieces.length);
+            if(form==AirEffect.Form.GROUND)assertTrue(full.pieces.length>=4 && full.pieces.length<=8);
+            else assertEquals(boxes[form.ordinal()],full.pieces.length);
             assertEquals(tails[form.ordinal()],form.trails);
             assertEquals(form.sparks,full.sparks.length);
             assertEquals(0,event(form,0,1).pieces.length);
             assertEquals(0,event(form,1,0).sparks.length);
             assertArrayEquals(full.pieces,event(form,1,0).pieces);
         }
-        for(var piece:event(AirEffect.Form.HULL,1,1).pieces) assertTrue(piece.v().y>0);
+        assertEquals(85,event(AirEffect.Form.INTERCEPT,1,1).sparks.length);
+    }
+
+    @Test void destroyedAndWakeBudgets() {
+        for(int seed=0;seed<100;seed++) {
+            var rng=new java.util.Random(seed);
+            int n=AirEffect.blockCount(3,32,rng);
+            assertTrue(n>=3&&n<=12);
+            assertEquals(0,AirEffect.blockCount(0,32,rng));
+            assertEquals(32,AirEffect.blockCount(100,32,rng));
+            for(var form:new AirEffect.Form[]{AirEffect.Form.AIR, AirEffect.Form.HULL}) {
+                var e=new AirEffect(form,6,Vec3.ZERO,Vec3.ZERO,new Vec3(0,1,0),new Vec3(0,0,1),seed,1,1,.5f,200,32);
+                assertEquals(32,e.pieces.length);
+                assertEquals(0,form.trails);
+                if(form==AirEffect.Form.HULL)for(var piece:e.pieces) assertTrue(piece.v().y>0);
+            }
+            var b=new AirEffect(AirEffect.Form.BREAKUP,4,Vec3.ZERO,Vec3.ZERO,new Vec3(0,1,0),new Vec3(0,0,1),seed,.2,1,.5f);
+            int large=0;
+            for(int i=0;i<8;i++)if(b.wakeSizes[i]>=1.35f)large++;
+            assertTrue(large>=2);
+        }
     }
 
     @Test void nearbySmokeOnlyMergesAfterFlash() {

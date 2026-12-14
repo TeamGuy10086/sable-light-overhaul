@@ -21,6 +21,12 @@ public final class Embercloud {
     }
     private static Renderer airPass;
     private static final ArrayList<Burst> bursts = new ArrayList<>();
+    // Keep the old column motion, but no sprite registration or atlas submission.
+    static final ArrayList<ImpactExplosionSmoke> columns = new ArrayList<>();
+    static void column(ImpactExplosionSmoke puff) {
+        if(columns.size()<MAX_BURSTS*256) columns.add(puff);
+    }
+
     interface Renderer {
         void draw(int hdr, com.mojang.blaze3d.pipeline.RenderTarget target, Matrix4f inverse,
                   java.util.List<Burst> bursts, Vec3 eye, double now, double quality);
@@ -35,29 +41,39 @@ public final class Embercloud {
     @SubscribeEvent
     public static void sweep(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
         var mc=Minecraft.getInstance();
-        if (bursts.isEmpty() || mc.isPaused() || mc.level==null || mc.level!=level) return;
+        if (mc.isPaused() || mc.level==null || mc.level!=level) return;
+        if(!columns.isEmpty()) columns.removeIf(p -> {p.tick(); return !p.isAlive();});
         for (var b:bursts) if (b.air()!=null)
             for (var piece:b.air().bodies) if(!piece.batched)piece.advance(mc.level,mc.levelRenderer.getTicks());
+    }
+
+    private static void clear() {
+        bursts.clear();
+        columns.clear();
     }
 
     static boolean healthy(){return !failed;}
 
     @SubscribeEvent
     public static void logout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
-        bursts.clear();
+        clear();
         level = null;
     }
 
     // A full queue consumes the event so the legacy renderer cannot bypass its budget.
     static boolean offer(Level world, Vec3 pos, float power, double visualRadius, AirEffect.Form form,
                          Vec3 velocity, Vec3 incoming, Vec3 normal, double fragments, double sparks, float diameter) {
+        return offer(world,pos,power,visualRadius,form,velocity,incoming,normal,fragments,sparks,diameter,0);
+    }
+    static boolean offer(Level world, Vec3 pos, float power, double visualRadius, AirEffect.Form form,
+                         Vec3 velocity, Vec3 incoming, Vec3 normal, double fragments, double sparks, float diameter,int destroyed) {
         Minecraft mc = Minecraft.getInstance();
         if (failed || !ImpactExplosionConfig.embercloud.get() || !mc.isSameThread()
                 || world == null || world != mc.level) return false;
         if (!ClientFlashes.effectsEnabled() || !Double.isFinite(pos.lengthSqr())
                 || !(power > 0) || !Float.isFinite(power)) return true;
         if (level != world || epoch != ClientFlashes.visualEpoch()) {
-            bursts.clear();
+            clear();
             level = world;
             epoch = ClientFlashes.visualEpoch();
         }
@@ -65,19 +81,20 @@ public final class Embercloud {
         Vec3 view = mc.gameRenderer.getMainCamera().getPosition().subtract(pos);
         long seed = ThreadLocalRandom.current().nextLong();
         AirEffect air = form == null ? null : new AirEffect(form, power, velocity, incoming,
-                normal, view, seed, fragments, sparks, diameter);
+                normal, view, seed, fragments, sparks, diameter,destroyed,ImpactExplosionConfig.airDebrisLimit.get());
         float radius=(float)Math.clamp(visualRadius,.10,16.);
         float phase = new java.util.Random(seed).nextFloat(20f);
         int tick=mc.levelRenderer.getTicks();
         if (air!=null) {
             boolean fw=net.neoforged.fml.ModList.get().isLoaded("flywheel");
             double speed=ImpactExplosionConfig.debrisSpeed.get();
-            float size=diameter*ImpactExplosionConfig.debrisSize.get().floatValue();
+            float setting=ImpactExplosionConfig.debrisSize.get().floatValue();
+            Vec3 birth=form==AirEffect.Form.GROUND ? pos.add(0,.22*air.scale,0) : pos;
             for (int i=0;i<air.pieces.length;i++) {
                 boolean wake=i<form.trails && ImpactExplosionConfig.debrisTailTicks.get()>0
                     && ImpactExplosionConfig.debrisTailOpacity.get()>0;
                 boolean sweep=wake || allocation.next(MuzzleClientConfig.CPU_FRAGMENT_FRACTION.get());
-                var body=new EmberFragment(pos,air.pieces[i],tick,wake,sweep,size,speed);
+                var body=new EmberFragment(birth,air.pieces[i],tick,wake,sweep,air.fragmentSize(i,setting),speed);
                 air.bodies[i]=body;
                 body.advance(mc.level,tick);
                 if(fw) body.batched=FlywheelDebris.ember(mc.level,body);
@@ -112,18 +129,18 @@ public final class Embercloud {
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
         boolean capture=event.getStage()==RenderLevelStageEvent.Stage.AFTER_PARTICLES;
-        if ((!capture && event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL) || submitted || failed || bursts.isEmpty()) return;
+        if ((!capture && event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL) || submitted || failed || (bursts.isEmpty() && columns.isEmpty())) return;
         if (capture && (ThermalVision.enabled() || !IrisCompat.shaderPackInUse())) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != level || epoch != ClientFlashes.visualEpoch() || !ClientFlashes.effectsEnabled()
                 || !ImpactExplosionConfig.enabled.get() || !ImpactExplosionConfig.embercloud.get()) {
-            bursts.clear();
+            clear();
             level = null;
             return;
         }
         double now = mc.levelRenderer.getTicks() + (double)event.getPartialTick().getGameTimeDeltaPartialTick(true);
         bursts.removeIf(b -> now-b.start >= 100 || now-b.start < -1);
-        if (bursts.isEmpty()) return;
+        if (bursts.isEmpty() && columns.isEmpty()) return;
         Vec3 eye = event.getCamera().getPosition();
 
         Matrix4f inverse = new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix()).invert();
@@ -138,7 +155,7 @@ public final class Embercloud {
         var mc=Minecraft.getInstance();
         bursts.sort(Comparator.comparingDouble((Burst b) -> b.pos.distanceToSqr(eye)).reversed());
         try (var unpack = new LightTileTexture.UnpackState()) {
-            boolean airborne=false;
+            boolean airborne=!columns.isEmpty();
             for(var b:bursts)if(b.air()!=null){airborne=true;break;}
             if(airborne && airPass==null)airPass=new CloudPass(true);
             if(!airborne && pass==null)pass=new CloudPass();
@@ -148,7 +165,7 @@ public final class Embercloud {
             pending=null; // AFTER_LEVEL fallback
         } catch (RuntimeException ex) {
             failed = true;
-            bursts.clear();
+            clear();
             LogUtils.getLogger().error("Embercloud disabled, future explosions use legacy SLO particles", ex);
         }
     }
