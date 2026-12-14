@@ -16,6 +16,7 @@ public final class AirEffect {
     final Form form;
     final Vec3 normal;
     final Piece[] pieces;
+    final EmberFragment[] bodies;
     final Spark[] sparks;
     final double scale;
     final long seed;
@@ -84,6 +85,7 @@ public final class AirEffect {
         Vec3 bias=plane(direction,normal);
         Random r=new Random(seed);
         pieces=new Piece[(int)Math.round(form.boxes*Math.clamp(fragments,0.,1.))];
+        bodies=new EmberFragment[pieces.length];
         sparks=new Spark[(int)Math.ceil(form.sparks*Math.clamp(sparkScale,0.,1.))];
         for(int i=0;i<pieces.length;i++){
             Vec3 v=i<form.trails?trail(r,drift,bias,view.normalize(),i):scatter(r,drift,bias,false);

@@ -23,6 +23,8 @@ final class DebrisBatchMembership<T> {
         return before - entries.size();
     }
 
+    synchronized void changed() { dirty = true; }
+
     synchronized boolean isEmpty() { return entries.isEmpty(); }
 
     synchronized Snapshot<T> snapshot() {

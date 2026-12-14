@@ -1,5 +1,6 @@
 #version 150
 in vec3 sphere;
+flat in vec3 ambient;
 in vec4 data;
 out vec4 color;
 uniform bool thermal;
@@ -34,7 +35,7 @@ void main(){
         float light=clamp(.47+dot(normalize(vec3(-.68,.8,.21)),p)/data.x*.66-.32*z,0.,1.);
         vec3 ash=mix(vec3(.066,.066,.082),vec3(.64,.625,.60),light);
         float glow=data.z*max(.0,1.25-r+z);
-        vec3 rgb=ash+vec3(2.7,.83,.08)*glow+vec3(1.,1.,.6)*smoothstep(.85,1.35,glow);
+        vec3 rgb=ash*ambient+vec3(2.7,.83,.08)*glow+vec3(1.,1.,.6)*smoothstep(.85,1.35,glow);
         if(thermal){
             dens*=smoothstep(.04,.45,glow);
             rgb=vec3(.95);

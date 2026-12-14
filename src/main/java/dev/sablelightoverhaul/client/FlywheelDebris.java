@@ -47,6 +47,8 @@ final class FlywheelDebris {
             .writeMask(dev.engine_room.flywheel.api.material.WriteMask.COLOR).build());
 
     private final ImpactParticle fragment;
+    private final EmberFragment ember;
+    private boolean stopSent;
     private final Model model;
     private final int color;
     private final boolean spark;
@@ -58,6 +60,7 @@ final class FlywheelDebris {
 
     private FlywheelDebris(ClientLevel level, ImpactParticle fragment, int color, boolean spark) {
         this.fragment = fragment;
+        this.ember = null;
         this.color = color;
         this.spark = spark;
         this.ballistic = !fragment.colliding();
@@ -69,12 +72,39 @@ final class FlywheelDebris {
         this.frame = fragment.debrisFrame();
     }
 
+    private FlywheelDebris(ClientLevel level, EmberFragment body) {
+        ember=body;
+        fragment=null;
+        ballistic=true;
+        birthTick=body.tick;
+        spark=false;
+        int roll=level.random.nextInt(100);
+        shapeScale=DebrisShapeMix.scale(roll);
+        model=MODELS[DebrisShapeMix.model(roll)];
+        int v=Math.round(255*body.piece.tint());
+        color=(v<<16)|(Math.round(.98f*v)<<8)|Math.round(.92f*v);
+        int light=net.minecraft.client.renderer.LevelRenderer.getLightColor(level,
+                net.minecraft.core.BlockPos.containing(body.origin));
+        // Mode -1 uses analytical drag in seconds. The other modes retain their tick units.
+        birth=new ImpactParticle.BallisticFrame(body.origin,body.velocity,.92f,body.size,
+                (float)body.piece.delay(),100,-1,(float)body.piece.spin().x,
+                (float)body.piece.omega().y,(float)body.piece.omega().x,light);
+    }
+
+    static boolean ember(ClientLevel level, EmberFragment body) {
+        return submit(level,null,0,false,body);
+    }
+
     static boolean submit(ClientLevel level, ImpactParticle fragment, int color, boolean spark) {
+        return submit(level,fragment,color,spark,null);
+    }
+
+    private static boolean submit(ClientLevel level, ImpactParticle fragment, int color, boolean spark, EmberFragment body) {
         if (activeCount >= MAX_INSTANCES || !BackendManager.isBackendOn()) return false;
         var visualization = VisualizationManager.get(level);
         if (visualization == null) return false;
         var manager = visualization.effects();
-        var effect = new FlywheelDebris(level, fragment, color, spark);
+        var effect = body==null ? new FlywheelDebris(level, fragment, color, spark) : new FlywheelDebris(level,body);
         for (var batch : BATCHES) {
             if (batch.level == level && batch.manager == manager) {
                 batch.members.add(effect);
@@ -98,6 +128,22 @@ final class FlywheelDebris {
         for (var it = BATCHES.iterator(); it.hasNext();) {
             var batch = it.next();
             activeCount -= batch.members.removeIf(effect -> {
+                if (effect.ember!=null) {
+                    var body=effect.ember;
+                    if (batch.level!=mc.level || batch.manager!=currentManager || !Embercloud.healthy()
+                            || body.expired(mc.levelRenderer.getTicks())) {
+                        body.batched=false;
+                        return true;
+                    }
+                    if(body.sweep && !mc.isPaused()){
+                        body.advance(mc.level,mc.levelRenderer.getTicks());
+                        if(Double.isFinite(body.stopped) && !effect.stopSent){
+                            effect.stopSent=true;
+                            batch.members.changed();
+                        }
+                    }
+                    return false;
+                }
                 if (batch.level == mc.level && batch.manager == currentManager) {
                     if (!mc.isPaused()) {
                         if(effect.ballistic)effect.fragment.tickGpu();else effect.fragment.tick();
@@ -157,6 +203,8 @@ final class FlywheelDebris {
                 for (var effect : snapshot.entries()) {
                     var visual = visuals.remove(effect);
                     if (visual == null) visual = effect.ballistic ? effect.new GpuVisual(context, origin) : effect.new Visual(context);
+                    if (effect.ember!=null && visual instanceof GpuVisual gpu && effect.stopSent)
+                        gpu.stop((float)effect.ember.stopped);
                     next.put(effect, visual);
                     if (visual instanceof Visual cpu) nextMoving.add(cpu);
                 }
@@ -181,7 +229,14 @@ final class FlywheelDebris {
             d[8]=birthTick;d[9]=birth.roll();d[10]=birth.size()*shapeScale;d[11]=birth.mode();
             d[12]=birth.widthScale();d[13]=birth.lengthScale();d[14]=birth.spin();d[15]=birth.light();
             d[16]=(color>>16&255)/255f;d[17]=(color>>8&255)/255f;d[18]=(color&255)/255f;d[19]=birth.mode()==3?.7f:1;
+            if (ember!=null) {
+                d[3]=(float)Math.min(5,ember.stopped);
+                d[19]=ember.burning ? 2 : 1;
+            }
             rebase(origin);
+        }
+        private void stop(float age) {
+            if(instance.data[3]!=age){instance.data[3]=age;instance.setChanged();}
         }
         private void rebase(net.minecraft.core.Vec3i origin){
             instance.data[0]=(float)(birth.origin().x-origin.getX());instance.data[1]=(float)(birth.origin().y-origin.getY());instance.data[2]=(float)(birth.origin().z-origin.getZ());

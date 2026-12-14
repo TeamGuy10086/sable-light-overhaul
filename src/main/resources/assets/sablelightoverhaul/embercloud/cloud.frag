@@ -6,7 +6,8 @@ uniform sampler3D field;
 uniform mat4 inverseVP;
 // Uploaded in the existing back-to-front order, consumed in reverse.
 uniform int burstCount;
-uniform vec2 irradiance[16], opacity;
+uniform vec3 irradiance[96];
+uniform vec2 opacity;
 uniform bool thermal;
 #ifdef AIR
 uniform vec4 airInfo[16];
@@ -248,7 +249,12 @@ vec4 march(vec3 rd, float sceneDistance, vec4 sphere, vec2 params, int row, inou
         if(form!=0)heat=1.57-age*1.28-.21*length(p)/grow-.1*p.y+n*1.72+.17*noise3(q*.52+8.)-.24*base;
         heat*=form==4 ? 0. : smoke;
         float hot=smoothstep(.02,.5,heat);
-        float illumination=mix(irradiance[row].x,irradiance[row].y,smoothstep(0.,1.5,p.y));
+        int k=row*6;
+        vec3 illumination=mix(irradiance[k],irradiance[k+1],smoothstep(0.,1.5,p.y));
+        vec2 lateral=clamp(abs(p.xz),0.,1.);
+        vec3 edgeX=irradiance[k+(p.x<0.?2:3)];
+        vec3 edgeZ=irradiance[k+(p.z<0.?4:5)];
+        illumination+=(lateral.x*(edgeX-illumination)+lateral.y*(edgeZ-illumination))/max(1.,lateral.x+lateral.y);
         rgb*=illumination;
         density*=thermal ? hot*opacity.x : mix(opacity.y,opacity.x,hot);
         rgb*=1.-.72*smoothstep(.06,.5,heat);

@@ -125,7 +125,8 @@ public final class ImpactExplosionSmoke extends Particle {
         boolean raisedDust = dustChance >= 1 || (dustChance > 0 && random.nextDouble() < dustChance);
 
         if (!ClientFlashes.effectsEnabled()) return false;
-        boolean volume = Embercloud.offer(level, base, (float)(power * fireballScale * ImpactExplosionConfig.fireRadius.get()),
+        boolean volume = Embercloud.offer(level, base, power,
+                EmberScale.ground(power) * fireballScale * ImpactExplosionConfig.fireRadius.get(),
                 null, Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, 0, 0, .5f);
         if (!volume) {
             float fireAlpha = ImpactExplosionConfig.fireOpacity.get().floatValue();
@@ -290,7 +291,8 @@ public final class ImpactExplosionSmoke extends Particle {
         Vec3 axis = hull ? payload.direction().normalize() : Vec3.ZERO;
         var form = hull ? AirEffect.Form.HULL : interception ? AirEffect.Form.INTERCEPT : AirEffect.Form.AIR;
         Vec3 normal = hull ? axis : new Vec3(0, 1, 0);
-        if (Embercloud.offer(level, origin, (float)(power * fireballScale * ImpactExplosionConfig.fireRadius.get()),
+        if (Embercloud.offer(level, origin, power,
+                EmberScale.air(power,form) * fireballScale * ImpactExplosionConfig.fireRadius.get(),
                 form, Vec3.ZERO, hull ? axis.scale(-1) : payload.direction(), normal,
                 geometryFragments ? geometryCountScale * density * ImpactExplosionConfig.debrisCount.get() / 8 : 0,
                 sparkStreaks ? density * ImpactExplosionConfig.sparkCount.get() / 14 : 0, .5f)) return;
@@ -373,6 +375,9 @@ public final class ImpactExplosionSmoke extends Particle {
         double fraction = detail.fragments / 6.0;
         if (MissileSmokeMesh.available(level) && Embercloud.offer(level, origin,
                 style.explosive() ? payload.power() : 4 * style.hullScale(),
+                style.explosive() ? style.fireScale() * (near ? .83 : 1.08) * INTERCEPTION_FIREBALL_SCALE
+                        * 1.45 * ImpactExplosionConfig.fireRadius.get()
+                        : style.hullScale() * (near ? .76 : 1.16) * ImpactExplosionConfig.smokeRadius.get(),
                 style.explosive() ? AirEffect.Form.INTERCEPT : AirEffect.Form.BREAKUP,
                 payload.incomingMotion().scale(20), payload.incomingMotion(), new Vec3(0, 1, 0),
                 fraction * ImpactExplosionConfig.debrisCount.get() / 8,

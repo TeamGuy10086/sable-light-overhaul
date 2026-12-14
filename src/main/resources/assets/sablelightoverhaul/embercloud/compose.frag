@@ -4,7 +4,7 @@ out vec4 color;
 uniform sampler2D layer;
 uniform bool coarse;
 uniform sampler2D fullDepth;
-uniform bool thermal;
+uniform bool thermal, hdr;
 void reconstruct(){
     // Keep the reconstruction footprint small across foreground silhouettes.
     vec2 d=.5/vec2(textureSize(layer,0));
@@ -47,6 +47,7 @@ void reconstruct(){
 void main(){
     reconstruct();
     if(thermal || color.a<.01)return;
+    if(hdr){color.rgb*=.30+2.4*smoothstep(.55,1.35,color.r/max(color.a,.01));return;}
     // Local glow from the already occluded FP16 layer. Stay inside the valid
     // reconstruction rectangle and the smoke silhouette at depth edges.
     vec4 bounds=vec4(0.,0.,vec2(textureSize(layer,0)));

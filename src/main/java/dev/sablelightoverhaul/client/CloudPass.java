@@ -104,6 +104,7 @@ class CloudPass implements Embercloud.Renderer {
         tableFbo=countLoc<0 ? 0 : glGenFramebuffers();
         table=countLoc<0 ? 0 : glGenTextures();
     }
+    static final class MissingTarget extends RuntimeException {}
     private final int colorOnly = glGenFramebuffers();
     private final int vao = glGenVertexArrays(), fbo = glGenFramebuffers();
     private final int layer = glGenTextures(), field = glGenTextures();
@@ -198,23 +199,7 @@ class CloudPass implements Embercloud.Renderer {
         glUniform1f(glGetUniformLocation(id,"seed"),burst.seed());
     }
 
-    private final float[] lighting = new float[Embercloud.MAX_BURSTS * 2];
-
-    // Sample the existing SLO light set at the foot and in the rising plume.
-    // A single maximum avoids adding the same flash through two lighting paths.
-    static float irradiance(Vec3 point) {
-        var level = net.minecraft.client.Minecraft.getInstance().level;
-        var pos = net.minecraft.core.BlockPos.containing(point);
-        double sun = level.getSkyDarken(1f);
-        double ambient = sun;
-        if (level.hasChunkAt(pos)) {
-            double sky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos) / 15.;
-            double block = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos) / 15.;
-            ambient = Math.max(sky * sun, block);
-        }
-        double dynamic = GpuLightRenderer.sampleLight(point.x, point.y, point.z) / 15.;
-        return (float)Math.clamp(.07 + Math.max(ambient, dynamic) * .93, .07, 1.6);
-    }
+    private final float[] lighting = new float[Embercloud.MAX_BURSTS * 18];
 
     private void batch(List<Embercloud.Burst> bursts, Vec3 eye, double now, double q) {
         groups.plan(bursts,now,q);
@@ -231,8 +216,7 @@ class CloudPass implements Embercloud.Renderer {
             centers[4*i+3]=b.radius()*groups.expansion[j];
             params[2*i]=Math.max(.001f,(float)(now-b.start())/20);
             params[2*i+1]=b.seed();
-            lighting[2*i] = irradiance(b.pos().add(0, .5, 0));
-            lighting[2*i+1] = irradiance(b.pos().add(0, b.radius()*1.5, 0));
+            EmberLighting.volume(b.pos(),b.radius(),lighting,i);
         }
         // Each texel holds one animated lobe's center and inverse squared radius.
         glDisable(GL_BLEND);
@@ -250,7 +234,7 @@ class CloudPass implements Embercloud.Renderer {
         glUseProgram(cloud);
         glUniform1i(glGetUniformLocation(cloud,"lobeTable"),2);
         if(air!=null)air.upload(cloud);
-        glUniform2fv(glGetUniformLocation(cloud,"irradiance[0]"), lighting);
+        glUniform3fv(glGetUniformLocation(cloud,"irradiance[0]"), lighting);
         glUniform1i(glGetUniformLocation(cloud,"thermal"), ThermalVision.enabled() ? 1 : 0);
         glUniform2f(glGetUniformLocation(cloud,"opacity"), ImpactExplosionConfig.fireOpacity.get().floatValue(),
                 ImpactExplosionConfig.smokeCount.get() == 0 ? 0 : ImpactExplosionConfig.smokeOpacity.get().floatValue());
@@ -266,11 +250,11 @@ class CloudPass implements Embercloud.Renderer {
         glEnable(GL_BLEND);
     }
 
-    void draw(RenderTarget target, Matrix4f inverse, List<Embercloud.Burst> bursts, Vec3 eye, double now) {
-        draw(target,inverse,bursts,eye,now,.5);
+    void draw(int hdr, RenderTarget target, Matrix4f inverse, List<Embercloud.Burst> bursts, Vec3 eye, double now) {
+        draw(hdr,target,inverse,bursts,eye,now,.5);
     }
 
-    @Override public void draw(RenderTarget target, Matrix4f inverse, List<Embercloud.Burst> bursts, Vec3 eye, double now, double quality) {
+    @Override public void draw(int hdr, RenderTarget target, Matrix4f inverse, List<Embercloud.Burst> bursts, Vec3 eye, double now, double quality) {
         // Raw GL is confined to this block. Restore bindings without changing Minecraft's state cache.
         int previous=glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING), program=glGetInteger(GL_CURRENT_PROGRAM);
         int array=glGetInteger(GL_VERTEX_ARRAY_BINDING), unit=glGetInteger(GL_ACTIVE_TEXTURE);
@@ -309,7 +293,13 @@ class CloudPass implements Embercloud.Renderer {
             glEnable(GL_BLEND);
             glBlendEquation(GL_FUNC_ADD);
             glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
-            if(air!=null)air.begin(target,inverse,bursts,eye,now,q,width,height,fbo);
+            if (hdr!=0) {
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER,colorOnly);
+                glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,hdr,0);
+                glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,target.getDepthTextureId(),0);
+                if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) throw new MissingTarget();
+            }
+            if(air!=null)air.begin(hdr==0?target.frameBufferId:colorOnly,target,inverse,bursts,eye,now,q,width,height,fbo);
             glBindVertexArray(vao);
             glViewport(left,bottom,activeWidth,activeHeight);
             if(countLoc<0)glClearBufferfv(GL_COLOR,0,new float[4]);
@@ -335,13 +325,15 @@ class CloudPass implements Embercloud.Renderer {
             // The reconstruction shader reads world depth. Never sample an attachment
             // of the active draw FBO, even with depth writes disabled.
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER,colorOnly);
-            glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,target.getColorTextureId(),0);
+            glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,hdr==0?target.getColorTextureId():hdr,0);
+            if(hdr!=0)glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,0,0);
             if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)
                 throw new IllegalStateException("Incomplete Embercloud composition target");
             glViewport(0,0,target.width,target.height);
             boolean cropped=filtered || activeWidth!=width || activeHeight!=height;
             int compose=cropped?crop:this.compose;
             glUseProgram(compose);
+            glUniform1i(glGetUniformLocation(compose,"hdr"),hdr!=0?1:0);
             if(cropped){
                 glUniform4f(glGetUniformLocation(compose,"rect"),left,bottom,activeWidth,activeHeight);
                 glUniform1i(glGetUniformLocation(compose,"filtered"),filtered?1:0);
@@ -361,6 +353,7 @@ class CloudPass implements Embercloud.Renderer {
         } finally {
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER,colorOnly);
             glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,0,0);
+            if(hdr!=0)glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,0,0);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER,previous);
             glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
             glUseProgram(program);

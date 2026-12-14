@@ -160,6 +160,8 @@ public final class GpuLightRenderer {
         lightCount = 0;
     }
 
+    static List<AreaSnapshot> smokeLights() { return lights; }
+
     static double sampleLight(double x, double y, double z) {
         double value = 0.0;
         for (var snapshot : lights) value = Math.max(value, snapshot.at(x, y, z));

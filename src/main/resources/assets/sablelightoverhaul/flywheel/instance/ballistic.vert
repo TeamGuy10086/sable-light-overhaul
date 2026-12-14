@@ -3,9 +3,11 @@ void flw_instanceVertex(in FlwInstance i){
     float t=slo_ballistic_time(i),size=i.timing.z,mode=i.timing.w;
     vec3 center=slo_ballistic_position(i,t),p=flw_vertexPos.xyz;
     vec3 normal=flw_vertexNormal;
+    if(mode<0.0 && (t<0.0 || t>=i.originLife.w))size=0.0;
     float angle=i.timing.y+i.style.z*t;
     if(mode<.5){
         vec3 angles=vec3(angle,angle*.79,angle*.41);
+        if(mode<0.0)angles=vec3(i.style.x)+vec3(i.style.z,i.style.y,i.style.z*.41)*t;
         vec3 c=cos(angles),s=sin(angles);
         mat3 rx=mat3(1,0,0,0,c.x,s.x,0,-s.x,c.x);
         mat3 ry=mat3(c.y,0,-s.y,0,1,0,s.y,0,c.y);
@@ -32,7 +34,13 @@ void flw_instanceVertex(in FlwInstance i){
     }
     flw_vertexPos=vec4(center+p,1.0);flw_vertexNormal=normal;
     flw_vertexColor*=i.color;
+    if(mode<0.0){
+        float hot=i.color.a>1.5 ? (.32+.6*exp(-t*2.))*max(0.,1.-t/3.4) : .24*exp(-t*5.);
+        flw_vertexColor.rgb+=vec3(1.,.36,.061)*hot;
+        flw_vertexColor.a=1.;
+    }
     if(mode>0.5 && mode<3.5){float life=clamp((t+1.0)/i.originLife.w,0.0,1.0);flw_vertexColor.a*=1.0-life*life;}
     flw_vertexOverlay=ivec2(0);uint light=uint(i.style.w);
+    if(mode<0.0 && i.color.a>1.5)flw_vertexLight.x=max(flw_vertexLight.x,clamp(1.-t/3.4,0.,1.));
     flw_vertexLight=max(vec2(light&65535u,light>>16u)/256.0,flw_vertexLight);
 }

@@ -5,6 +5,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.sablelightoverhaul.client.ThermalPassBudget;
 import org.spongepowered.asm.mixin.*;
 import java.lang.reflect.Field;
+import dev.sablelightoverhaul.client.Embercloud;
+import net.irisshaders.iris.gl.framebuffer.GlFramebuffer;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import static org.lwjgl.opengl.GL32C.*;
 @Pseudo
 @Mixin(targets="net.irisshaders.iris.pipeline.CompositeRenderer",remap=false)
 public abstract class ThermalPassFilterMixin {
@@ -41,4 +46,42 @@ public abstract class ThermalPassFilterMixin {
   }catch(ReflectiveOperationException error){slo784$failed=true;com.mojang.logging.LogUtils.getLogger().error("Thermal784 scene routing failed; preserve full pipeline next frame",error);}
   finally{passes=old;}
  }
+
+    // Optional Photon volume submission at the same scene boundary, before TAA.
+    @Unique private ImmutableList<Object> slo$seen;
+    @Unique private int slo$colorPass=-1;
+
+    @Inject(method="renderAll",at=@At(value="INVOKE",
+        target="Lnet/irisshaders/iris/pathways/FullScreenQuadRenderer;renderQuad()V",shift=At.Shift.AFTER),require=0)
+    private void slo$afterQuad(CallbackInfo ci) {
+        if (!Embercloud.wantsPhoton()) return;
+        if (slo$seen!=passes) {
+            slo$seen=passes;
+            slo$colorPass=-1;
+            try {
+                for (Object pass:passes) {
+                    Class<?> type=pass.getClass();
+                    while(type!=null) {
+                        try {
+                            var field=type.getDeclaredField("name");
+                            field.setAccessible(true);
+                            if ("composite1".equals(dev.sablelightoverhaul.client.ThermalPassBudget.normalize(String.valueOf(field.get(pass))))) {
+                                var f=type.getDeclaredField("framebuffer");
+                                f.setAccessible(true);
+                                if (f.get(pass) instanceof GlFramebuffer fb) slo$colorPass=fb.getId();
+                            }
+                            break;
+                        } catch (NoSuchFieldException absent) { type=type.getSuperclass(); }
+                    }
+                }
+            } catch (ReflectiveOperationException|RuntimeException|LinkageError ex) {
+                com.mojang.logging.LogUtils.getLogger().warn("Embercloud using late composition",ex);
+            }
+        }
+        if (slo$colorPass<=0 || glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING)!=slo$colorPass) return;
+        if (glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,
+                GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE)!=GL_TEXTURE) return;
+        Embercloud.afterScene(glGetFramebufferAttachmentParameteri(GL_DRAW_FRAMEBUFFER,
+                GL_COLOR_ATTACHMENT0,GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME));
+    }
 }

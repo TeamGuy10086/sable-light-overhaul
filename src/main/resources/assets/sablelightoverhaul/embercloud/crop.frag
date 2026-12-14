@@ -10,7 +10,7 @@ uniform sampler2D corners;
 vec4 tap(vec2 p,vec2 invSize){
     return texture(layer,clamp(p,rect.xy+.5,rect.xy+rect.zw-.5)*invSize);
 }
-uniform bool thermal;
+uniform bool thermal, hdr;
 void reconstruct(){
     float z=texture(fullDepth,uv).r;
     vec2 local=uv*rect.zw;
@@ -57,6 +57,7 @@ void reconstruct(){
 void main(){
     reconstruct();
     if(thermal || color.a<.01)return;
+    if(hdr){color.rgb*=.30+2.4*smoothstep(.55,1.35,color.r/max(color.a,.01));return;}
     // Local glow from the already occluded FP16 layer. Stay inside the valid
     // reconstruction rectangle and the smoke silhouette at depth edges.
     vec4 bounds=rect;
