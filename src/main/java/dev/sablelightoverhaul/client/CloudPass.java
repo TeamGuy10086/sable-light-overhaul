@@ -93,7 +93,7 @@ class CloudPass implements Embercloud.Renderer {
         air=airborne?new AirDraw():null;
         crop=program(reconstruction);
         prefilter=program(filter);
-        compose=program("compose.frag");
+        compose=program("screen.vert","compose.frag",fragment.equals("titan.frag")?"#define TITAN":"");
         normal=program("screen.vert",fragment,flags);
         dense=supportsDense ? program("screen.vert",fragment,flags+"#define DENSE") : 0;
         economy=dense!=0 ? program("screen.vert",fragment,flags+"#define DENSE\n#define ECONOMY") : 0;
@@ -255,6 +255,15 @@ class CloudPass implements Embercloud.Renderer {
     }
 
     @Override public void draw(int hdr, RenderTarget target, Matrix4f inverse, List<Embercloud.Burst> bursts, Vec3 eye, double now, double quality) {
+        render(hdr,target,inverse,bursts,eye,now,quality,null);
+    }
+
+    void drawTitan(int hdr,RenderTarget target,TitanPreview.Frame frame){
+        render(hdr,target,frame.inverse(),List.of(),frame.eye(),0,1,frame);
+    }
+
+    private void render(int hdr, RenderTarget target, Matrix4f inverse, List<Embercloud.Burst> bursts,
+                        Vec3 eye,double now,double quality,TitanPreview.Frame titan){
         // Raw GL is confined to this block. Restore bindings without changing Minecraft's state cache.
         int previous=glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING), program=glGetInteger(GL_CURRENT_PROGRAM);
         int array=glGetInteger(GL_VERTEX_ARRAY_BINDING), unit=glGetInteger(GL_ACTIVE_TEXTURE);
@@ -286,9 +295,15 @@ class CloudPass implements Embercloud.Renderer {
             // Pixel cost grows quadratically. Spend resolution later than sample quality.
             double fraction=q<=.5 ? (1.+q)/6. : .25+(q-.5)*(q-.5);
             prepare((int)Math.ceil(target.width*fraction),(int)Math.ceil(target.height*fraction));
-            screen.update(inverse,bursts,eye,now,q);
-            gain=amplitude(now,q);
-            viewport(q);
+            if(titan!=null){
+                left=bottom=0;
+                activeWidth=width;
+                activeHeight=height;
+            }else{
+                screen.update(inverse,bursts,eye,now,q);
+                gain=amplitude(now,q);
+                viewport(q);
+            }
             glDisable(GL_SCISSOR_TEST);
             glDisable(GL_CULL_FACE);
             glDisable(GL_DEPTH_TEST);
@@ -302,16 +317,28 @@ class CloudPass implements Embercloud.Renderer {
                 if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) throw new MissingTarget();
             }
             if(air!=null)air.begin(hdr==0?target.frameBufferId:colorOnly,target,inverse,bursts,eye,now,q,width,height,fbo);
+            // HDR validation above leaves the scene bound. Only clear/march into our own layer.
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER,fbo);
             glBindVertexArray(vao);
             glViewport(left,bottom,activeWidth,activeHeight);
             if(countLoc<0)glClearBufferfv(GL_COLOR,0,new float[4]);
             glBindTexture(GL_TEXTURE_2D,target.getDepthTextureId());
             float[] matrix=inverse.get(new float[16]);
             glUseProgram(cloud);
+            // Photon applies exposure after this pass. Scale only the emitted energy.
+            int daylight=glGetUniformLocation(cloud,"hdrDay");
+            if(daylight>=0){
+                var level=net.minecraft.client.Minecraft.getInstance().level;
+                float sky=hdr==0 || level==null ? 0 : level.getSkyDarken(1f);
+                glUniform1f(daylight,Math.clamp((sky-.25f)/.75f,0f,1f));
+            }
             glUniform1i(glGetUniformLocation(cloud,"field"),1);
             glUniform1i(glGetUniformLocation(cloud,"scene"),0);
             glUniformMatrix4fv(glGetUniformLocation(cloud,"inverseVP"),false,matrix);
-            if (countLoc>=0) batch(bursts,eye,now,q);
+            if(titan!=null){
+                titan.upload(cloud,corners);
+                glDrawArrays(GL_TRIANGLES,0,3);
+            }else if (countLoc>=0) batch(bursts,eye,now,q);
             else for (var burst : bursts) {
                 Vec3 p=burst.pos().subtract(eye);
                 float age=Math.max(.001f,(float)(now-burst.start())/20);
@@ -341,22 +368,22 @@ class CloudPass implements Embercloud.Renderer {
                 glActiveTexture(GL_TEXTURE3);
                 glBindTexture(GL_TEXTURE_2D,air.surface);
                 glActiveTexture(GL_TEXTURE0);
-                glUniformMatrix4fv(glGetUniformLocation(compose,"inverseVP"),false,matrix);
             }
+            glUniformMatrix4fv(glGetUniformLocation(compose,"inverseVP"),false,matrix);
             glUniform1i(glGetUniformLocation(compose,"hdr"),hdr!=0?1:0);
             if(cropped){
                 glUniform4f(glGetUniformLocation(compose,"rect"),left,bottom,activeWidth,activeHeight);
                 glUniform1i(glGetUniformLocation(compose,"filtered"),filtered?1:0);
                 glUniform1i(glGetUniformLocation(compose,"corners"),1);
             }
-            glUniform1i(glGetUniformLocation(compose,"coarse"),crowded?1:0);
+            glUniform1i(glGetUniformLocation(compose,"coarse"),titan!=null || crowded?1:0);
             glUniform1i(glGetUniformLocation(compose,"thermal"),ThermalVision.enabled()?1:0);
-            if(crowded || cropped){
+            if(titan!=null || crowded || cropped){
                 glActiveTexture(GL_TEXTURE2);
                 glBindTexture(GL_TEXTURE_2D,target.getDepthTextureId());
                 glActiveTexture(GL_TEXTURE0);
             }
-            glUniform1i(glGetUniformLocation(compose,"fullDepth"),crowded || cropped?2:0);
+            glUniform1i(glGetUniformLocation(compose,"fullDepth"),titan!=null || crowded || cropped?2:0);
             glBindTexture(GL_TEXTURE_2D,layer);
             glUniform1i(glGetUniformLocation(compose,"layer"),0);
             glDrawArrays(GL_TRIANGLES,0,3);

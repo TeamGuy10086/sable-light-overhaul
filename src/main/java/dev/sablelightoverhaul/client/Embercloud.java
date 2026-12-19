@@ -115,10 +115,12 @@ public final class Embercloud {
         submitted=false;
     }
 
-    public static boolean wantsPhoton() { return pending!=null && !submitted; }
+    public static boolean wantsPhoton() { return TitanPreview.waiting() || (pending!=null && !submitted); }
 
     public static void afterScene(int color) {
-        if (!wantsPhoton() || color<=0 || level!=Minecraft.getInstance().level) return;
+        if(color<=0)return;
+        TitanPreview.submit(color);
+        if(pending==null || submitted || level!=Minecraft.getInstance().level)return;
         if (!reported) {
             LogUtils.getLogger().info("Embercloud: drawing in Photon composite1 before exposure and bloom");
             reported=true;

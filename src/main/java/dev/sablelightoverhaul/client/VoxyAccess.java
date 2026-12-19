@@ -351,7 +351,7 @@ public final class VoxyAccess {
      */
     private static double castRay(ClientLevel clientLevel, Vec3 camera, double dirX, double dirY, double dirZ,
                                   double range) {
-        if (!resolve()) return UNKNOWN;
+        if (!resolve(true)) return UNKNOWN;
         try {
             Object world = ofEngineNullable.invoke(null, clientLevel);
             if (world == null) return UNKNOWN;
@@ -672,7 +672,67 @@ public final class VoxyAccess {
         java.util.Arrays.fill(LEVELS_USED, 0);
     }
 
-    private static boolean resolve() {
+    // Per-ring leases, independent of the light-ray cache. Keep at most one
+    // horizontal column of sections, including misses, for adjacent spokes.
+    static final class TitanColumns implements AutoCloseable {
+        private final ClientLevel level;
+        private final int low;
+        private final Object[] held;
+        private final boolean[] seen;
+        private Object world;
+        private boolean tried;
+        private int sx=Integer.MIN_VALUE,sz;
+        TitanColumns(ClientLevel level){
+            this.level=level;
+            low=level.getMinBuildHeight()>>7;
+            held=new Object[((level.getMaxBuildHeight()-1)>>7)-low+1];
+            seen=new boolean[held.length];
+        }
+        float floor(int x,int y,int z){
+            try{
+                if(!tried){
+                    tried=true;
+                    Class.forName("me.cortex.voxy.commonImpl.WorldIdentifier",false,VoxyAccess.class.getClassLoader());
+                    if(!resolve(false))return Float.NaN;
+                    Object w=ofEngineNullable.invoke(null,level);
+                    if(w!=null && (Boolean)isLive.invoke(w))world=w;
+                }
+                if(world==null)return Float.NaN;
+                if(sx!=(x>>7) || sz!=(z>>7)){
+                    close();
+                    sx=x>>7;
+                    sz=z>>7;
+                }
+                int bottom=level.getMinBuildHeight()>>2;
+                for(int k=Math.min(y+5,level.getMaxBuildHeight()-1)>>2;k>=bottom;){
+                    int row=(k>>5)-low;
+                    if(!seen[row]){
+                        seen[row]=true;
+                        held[row]=acquireIfExists.invoke(world,2,sx,k>>5,sz);
+                    }
+                    int limit=Math.max(bottom,(k>>5)<<5);
+                    if(held[row]==null){k=limit-1;continue;}
+                    long[] cells=(long[])rawData.invoke(held[row]);
+                    for(;k>=limit;k--){
+                        int idx=(int)getIndex.invoke(null,(x>>2)&31,k&31,(z>>2)&31);
+                        if(!(Boolean)isAir.invoke(null,cells[idx]))return (k+1)*4;
+                    }
+                }
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){
+                world=null;
+            }
+            return Float.NaN;
+        }
+        @Override public void close(){
+            for(int i=0;i<held.length;i++){
+                releaseQuietly(held[i]);
+                held[i]=null;
+                seen[i]=false;
+            }
+        }
+    }
+
+    private static boolean resolve(boolean notify) {
         if (ofEngineNullable != null) return true;
         if (unavailable) return false;
         try {
@@ -693,7 +753,7 @@ public final class VoxyAccess {
             // Said out loud, once, because "the occlusion is not running" and "the occlusion has nothing to
             // cull" look identical from the outside. It ran silently for five releases while a null read in
             // this very method threw and was caught below, and the only trace was a log line nobody reads.
-            tell("sablelightoverhaul.occlusion.on");
+            if(notify)tell("sablelightoverhaul.occlusion.on");
             return true;
         } catch (Throwable failure) {
             disable(failure);

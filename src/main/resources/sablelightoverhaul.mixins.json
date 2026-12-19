@@ -12,6 +12,7 @@
     "FarEntityTrackingMixin"
   ],
   "client": [
+    "TitanLightTextureMixin",
     "HealthbarNavalPlaceholderMixin",
     "NavalAudioDuckingMixin",
     "NativeVoxyDepthMixin",
