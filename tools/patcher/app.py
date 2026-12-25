@@ -48,6 +48,9 @@ def main():
     ttk.Label(frame, text=manifest["family"] + " + SLO Patch", font=("Segoe UI", 20, "bold")).pack(anchor="w")
     ttk.Label(frame, text="Offline local patcher / 离线本地补丁工具 · SLO " + manifest["mod_version"]).pack(anchor="w", pady=(2, 12))
     ttk.Label(frame, text="Download the original from its author first. No shader pack is bundled.\n请先从作者页面下载原包。本工具不附带完整光影包。", wraplength=720).pack(anchor="w")
+    recommendation = manifest.get("recommendation")
+    if recommendation:
+        ttk.Label(frame, text=recommendation, wraplength=720).pack(anchor="w", pady=(8, 0))
     links = ttk.Frame(frame)
     links.pack(fill="x", pady=8)
     for label, url in manifest["links"]:
